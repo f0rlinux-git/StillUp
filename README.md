@@ -31,7 +31,15 @@ When your connection drops or lags during a call, it's hard to tell whether your
 
 ### Installation
 
-Requires **Python 3.11+**.
+#### Option 1: Windows Executable (No Python Required)
+
+Download the standalone `StillUp.exe` from the [Latest Release](https://github.com/f0rlinux-git/StillUp/releases/latest) ([direct download](https://github.com/f0rlinux-git/StillUp/releases/latest/download/StillUp.exe)).
+
+- Double-click `StillUp.exe` to open the live UI right away.
+- Or run CLI commands from PowerShell (`.\StillUp.exe report --demo`, `.\StillUp.exe ping 1.1.1.1`).
+- *Note:* Because this is an unsigned open-source build, Windows SmartScreen may ask before running—click **More info → Run anyway**, or build it yourself from source with `.\scripts\build_exe.ps1`.
+
+#### Option 2: Install from Source (Python 3.11+)
 
 ```bash
 git clone https://github.com/f0rlinux-git/stillup.git
@@ -211,7 +219,15 @@ MIT License — Copyright (c) 2026 [f0rlinux](https://github.com/f0rlinux-git). 
 
 ### Kurulum
 
-**Python 3.11+** gerektirir.
+#### Seçenek 1: Windows İçin Tek Dosya (.exe — Python Gerekmez)
+
+[Son Sürüm](https://github.com/f0rlinux-git/StillUp/releases/latest) sayfasından tek dosya `StillUp.exe` uygulamasını indirin ([doğrudan indir](https://github.com/f0rlinux-git/StillUp/releases/latest/download/StillUp.exe)).
+
+- Çift tıkladığınızda canlı arayüz (`stillup ui`) doğrudan açılır.
+- İsterseniz PowerShell üzerinden CLI komutlarıyla da (`.\StillUp.exe report --demo`, `.\StillUp.exe ping 1.1.1.1`) kullanabilirsiniz.
+- *Not:* İmzasız açık kaynak bir derleme olduğu için Windows SmartScreen uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** diyebilir veya `.\scripts\build_exe.ps1` ile kendiniz derleyebilirsiniz.
+
+#### Seçenek 2: Kaynak Koddan Kurulum (Python 3.11+)
 
 ```bash
 git clone https://github.com/f0rlinux-git/stillup.git
