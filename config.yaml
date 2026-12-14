@@ -1,0 +1,42 @@
+# StillUp Configuration
+# All timestamps are stored internally in UTC (ISO-8601).
+
+probe_interval_sec: 5
+packets_per_probe: 3
+timeout_sec: 2.0
+
+# Public DNS/anycast targets used to verify upstream internet connectivity.
+public_targets:
+  - "1.1.1.1"
+  - "8.8.8.8"
+
+# DNS resolvers and domain used for UDP/53 DNS health probing.
+dns_targets:
+  - "1.1.1.1"
+  - "8.8.8.8"
+dns_query_domain: "example.com"
+
+# Default gateway IP or "auto" for automatic cross-platform detection.
+gateway: "auto"
+
+thresholds:
+  high_latency_ms: 100.0
+  packet_loss_pct: 5.0
+  outage_consecutive_failures: 3
+  recovery_consecutive_successes: 2
+
+alerts:
+  desktop_notifications: true
+  sound_enabled: false
+  webhook_url: ""
+  webhook_format: "generic"
+  jitter_alert_ms: 30.0
+  quiet_hours_start: ""
+  quiet_hours_end: ""
+
+# Storage and reporting paths (relative to working directory or absolute).
+db_path: "data/stillup.db"
+reports_dir: "reports"
+scheduled_report_interval_hours: 24
+retention_days: 90
+sla_target_pct: 99.5

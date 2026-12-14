@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>StillUp — Live Connectivity Console</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" href="/static/logo.png">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-workspace" data-i18n="skip_to_main">Skip to main content</a>
+
+  <div class="app-shell" id="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-header">
+        <div class="brand">
+          <img class="brand-logo" src="/static/logo.png" alt="StillUp" width="30" height="30">
+          <div class="brand-text">
+            <span class="brand-name">StillUp</span>
+            <span class="brand-version" id="app-version">v0.1.0</span>
+          </div>
+        </div>
+        <button type="button" class="icon-btn sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar navigation" aria-expanded="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <path d="M9 3v18"/>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Dashboard views">
+        <button type="button" class="nav-item is-active" data-view="overview" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1"/>
+            <rect x="14" y="3" width="7" height="5" rx="1"/>
+            <rect x="14" y="12" width="7" height="9" rx="1"/>
+            <rect x="3" y="16" width="7" height="5" rx="1"/>
+          </svg>
+          <span class="nav-label" data-i18n="nav_overview">Overview</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="diagnostics">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="3"/>
+            <line x1="12" y1="3" x2="12" y2="6"/>
+            <line x1="12" y1="18" x2="12" y2="21"/>
+            <line x1="3" y1="12" x2="6" y2="12"/>
+            <line x1="18" y1="12" x2="21" y2="12"/>
+          </svg>
+          <span class="nav-label" data-i18n="nav_diagnostics">Diagnostics</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="logs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 17 10 11 4 5"/>
+            <line x1="12" y1="19" x2="20" y2="19"/>
+          </svg>
+          <span class="nav-label" data-i18n="nav_logs">Live Logs</span>
+          <span class="nav-badge mono" id="nav-badge-logs">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="apps">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+          <span class="nav-label" data-i18n="nav_apps">Active Apps</span>
+          <span class="nav-badge mono" id="nav-badge-apps">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="incidents">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span class="nav-label" data-i18n="nav_incidents">Incidents</span>
+          <span class="nav-badge mono" id="nav-badge-incidents">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="reports">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+          <span class="nav-label" data-i18n="nav_reports">Reports &amp; Export</span>
+          <span class="nav-badge mono" id="nav-badge-reports">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="nav-label" data-i18n="nav_settings">Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="probe-mode-pill" id="probe-mode-pill" title="Active probe transport">
+          <span class="dot"></span>
+          <span id="probe-mode-text">ICMP Ready</span>
+        </div>
+        <div class="privacy-note" data-i18n="privacy_note">Local-only • Privacy-first</div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-column">
+      <!-- Sticky Top Action & Status Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <h1 class="view-title" id="topbar-view-title">Overview</h1>
+          <span class="status-pill status-idle" id="global-status-pill" aria-live="polite">
+            <svg class="status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 8v4l3 2"/>
+            </svg>
+            <span id="global-status-text">IDLE</span>
+          </span>
+          <span class="sse-badge" id="sse-badge">
+            <span class="sse-dot"></span>
+            <span id="sse-badge-text">Connecting</span>
+          </span>
+          <span class="iface-pill mono" id="iface-telemetry-pill" hidden title="Active network interface">
+            <svg class="iface-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+              <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+              <circle cx="12" cy="20" r="1"/>
+            </svg>
+            <span id="iface-telemetry-text">—</span>
+          </span>
+        </div>
+
+        <div class="topbar-actions">
+          <select class="input-select mono" id="profile-selector" aria-label="Network profile">
+            <option value="all" data-i18n="opt_all_networks">All Networks</option>
+          </select>
+
+          <button type="button" class="btn btn-ghost btn-sm mono" id="btn-cmd-palette" title="Command Palette (Ctrl+K)">Ctrl+K</button>
+
+          <div class="segmented lang-switch" role="group" aria-label="Language">
+            <button type="button" class="seg-btn is-active" id="lang-en" data-lang="en">EN</button>
+            <button type="button" class="seg-btn" id="lang-tr" data-lang="tr">TR</button>
+          </div>
+
+          <button type="button" class="btn btn-accent" id="btn-toggle-monitor">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+            <span id="btn-toggle-monitor-label" data-i18n="btn_start_monitor">Start Monitor</span>
+          </button>
+
+          <button type="button" class="btn btn-secondary" id="btn-probe-now">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+            <span data-i18n="btn_probe_now">Probe Now</span>
+          </button>
+
+          <button type="button" class="btn btn-secondary" id="btn-quick-report">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+            <span data-i18n="btn_quick_report">Quick Report</span>
+          </button>
+
+          <button type="button" class="btn btn-ghost" id="btn-pause-stream" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16"/>
+              <rect x="14" y="4" width="4" height="16"/>
+            </svg>
+            <span id="btn-pause-stream-label" data-i18n="btn_pause_ui">Pause UI</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace Views -->
+      <main class="workspace" id="main-workspace" tabindex="-1">
+
+        <!-- VIEW 1: OVERVIEW -->
+        <section class="view-panel is-active" id="view-overview" aria-labelledby="topbar-view-title">
+          <!-- KPI Strip -->
+          <div class="kpi-grid" aria-label="24-hour key performance indicators">
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_uptime">Uptime (24h)</div>
+              <div class="kpi-value mono" id="kpi-uptime">—</div>
+              <div class="kpi-sub mono" id="kpi-uptime-sub">0 cycles</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_latency">Public Latency / P95</div>
+              <div class="kpi-value mono" id="kpi-latency">—</div>
+              <div class="kpi-sub mono" id="kpi-latency-p95">P95: —</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_jitter">Avg Jitter</div>
+              <div class="kpi-value mono" id="kpi-jitter">—</div>
+              <div class="kpi-sub mono" id="kpi-jitter-sub" data-i18n="kpi_jitter_sub">Stability variance</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_loss">Packet Loss</div>
+              <div class="kpi-value mono" id="kpi-loss">—</div>
+              <div class="kpi-sub mono" id="kpi-loss-sub">Outages: 0</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_bandwidth">Live Bandwidth</div>
+              <div class="kpi-value mono" id="kpi-bandwidth">—</div>
+              <div class="kpi-sub mono" id="kpi-bandwidth-ul">UL: —</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_dns">DNS Health</div>
+              <div class="kpi-value mono" id="kpi-dns">—</div>
+              <div class="kpi-sub mono" id="kpi-dns-sub" data-i18n="dns_waiting">Waiting...</div>
+            </article>
+          </div>
+
+          <!-- Primary Real-Time Latency Chart Card -->
+          <article class="card chart-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="chart_latency_title">Real-Time Latency &amp; Fault Telemetry</h2>
+                <p class="card-subtitle" data-i18n="chart_latency_sub">Dual-layer public targets vs. local default gateway with incident bands</p>
+              </div>
+              <div class="card-controls">
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-zoom" hidden data-i18n="btn_reset_zoom">Reset Zoom</button>
+                <span class="live-readout mono" id="latency-live-readout">—</span>
+                <div class="segmented" role="group" aria-label="Chart time window">
+                  <button type="button" class="seg-btn" data-window="15m">15m</button>
+                  <button type="button" class="seg-btn is-active" data-window="1h">1h</button>
+                  <button type="button" class="seg-btn" data-window="6h">6h</button>
+                  <button type="button" class="seg-btn" data-window="24h">24h</button>
+                  <button type="button" class="seg-btn" data-window="7d">7d</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="chart-legend" aria-label="Chart legend">
+              <span class="legend-item"><span class="swatch swatch-public"></span><span data-i18n="leg_public">Public Avg RTT (solid)</span></span>
+              <span class="legend-item"><span class="swatch swatch-gateway"></span><span data-i18n="leg_gateway">Local Gateway RTT (dashed)</span></span>
+              <span class="legend-item"><span class="swatch swatch-threshold"></span><span data-i18n="leg_threshold">High Latency Threshold</span></span>
+              <span class="legend-item"><span class="swatch swatch-isp"></span><span data-i18n="leg_isp">ISP Outage</span></span>
+              <span class="legend-item"><span class="swatch swatch-local"></span><span data-i18n="leg_local">Local Outage</span></span>
+            </div>
+
+            <div class="target-toggle-bar" id="latency-target-toggles" role="group" aria-label="Per-target series toggles"></div>
+
+            <div class="canvas-wrap">
+              <canvas id="latency-chart" aria-label="Real-time latency and packet loss chart" role="img"></canvas>
+              <div class="chart-tooltip mono" id="latency-tooltip" hidden></div>
+              <div class="chart-empty" id="latency-empty" hidden data-i18n="chart_empty">No measurements in this window yet. Click "Start Monitor" or "Probe Now".</div>
+            </div>
+          </article>
+
+          <!-- Live Secondary Graphs Row: Jitter/Loss + Live Throughput -->
+          <div class="charts-secondary-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-i18n="chart_jitter_title">Live Jitter &amp; Packet Loss</h2>
+                  <p class="card-subtitle" data-i18n="chart_jitter_sub">Real-time variance (ms) and packet loss (%) per probe cycle</p>
+                </div>
+                <span class="live-readout mono" id="jitter-loss-readout">—</span>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="swatch swatch-jitter"></span><span data-i18n="leg_jitter">Jitter (ms)</span></span>
+                <span class="legend-item"><span class="swatch swatch-loss"></span><span data-i18n="leg_loss">Packet Loss (%)</span></span>
+              </div>
+              <div class="canvas-wrap canvas-wrap-md">
+                <canvas id="jitter-loss-chart" aria-label="Live jitter and packet loss chart" role="img"></canvas>
+                <div class="chart-tooltip mono" id="jitter-loss-tooltip" hidden></div>
+                <div class="chart-empty" id="jitter-loss-empty" hidden data-i18n="chart_empty">No measurements in this window yet.</div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-i18n="chart_bw_title">Live Network Throughput</h2>
+                  <p class="card-subtitle" data-i18n="chart_bw_sub">Real-time system download &amp; upload speed (last 2 min)</p>
+                </div>
+                <span class="live-readout mono" id="overview-bw-readout">—</span>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="swatch swatch-public"></span><span data-i18n="leg_dl">Download</span></span>
+                <span class="legend-item"><span class="swatch swatch-ok-solid"></span><span data-i18n="leg_ul">Upload</span></span>
+              </div>
+              <div class="canvas-wrap canvas-wrap-md">
+                <canvas id="overview-bandwidth-chart" aria-label="Overview live network throughput chart" role="img"></canvas>
+              </div>
+            </article>
+          </div>
+
+          <!-- 7x24 Hourly Congestion Heatmap & SLA Compliance -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="heatmap_title">7×24 Hourly Congestion Heatmap &amp; SLA</h2>
+                <p class="card-subtitle" data-i18n="heatmap_sub">Average latency &amp; loss by day of week and hour over the last 7 days</p>
+              </div>
+              <div class="sla-summary-wrap">
+                <span class="sla-chip mono" id="sla-compliance-badge">SLA: —</span>
+                <div class="sla-progress-track" aria-hidden="true">
+                  <div class="sla-progress-fill" id="sla-bar-fill"></div>
+                </div>
+              </div>
+            </div>
+            <div class="heatmap-grid mono" id="heatmap-grid" role="grid" aria-label="7x24 hourly congestion heatmap"></div>
+            <div class="heatmap-legend mono">
+              <span class="hm-leg-item"><span class="hm-swatch hm-empty"></span><span data-i18n="hm_no_data">No data</span></span>
+              <span class="hm-leg-item"><span class="hm-swatch hm-good"></span>&lt;25ms</span>
+              <span class="hm-leg-item"><span class="hm-swatch hm-mid"></span>25–60ms</span>
+              <span class="hm-leg-item"><span class="hm-swatch hm-warn"></span>60–120ms</span>
+              <span class="hm-leg-item"><span class="hm-swatch hm-bad"></span>&gt;120ms / Loss</span>
+            </div>
+          </article>
+
+          <!-- Dual-Layer Target Probe Cards -->
+          <section class="targets-section" aria-label="Target probe status">
+            <div class="section-head">
+              <h2 class="section-title" data-i18n="targets_title">Dual-Layer Target Probes</h2>
+              <span class="section-meta mono" id="targets-updated-at">Last probe: —</span>
+            </div>
+            <div class="targets-grid" id="targets-grid">
+              <div class="empty-inline" data-i18n="targets_waiting">Waiting for first probe measurement...</div>
+            </div>
+          </section>
+
+          <!-- Docked Live Log Stream + Recent Incidents Split -->
+          <div class="overview-split">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-i18n="ov_logs_title">Live Activity &amp; Log Stream</h2>
+                  <p class="card-subtitle" data-i18n="ov_logs_sub">Real-time probe cycles, state transitions, and system events</p>
+                </div>
+                <div class="card-controls">
+                  <select class="input-select" id="overview-log-level" aria-label="Filter overview logs by level">
+                    <option value="ALL" data-i18n="opt_all_levels">All Levels</option>
+                    <option value="OK">OK</option>
+                    <option value="INFO">INFO</option>
+                    <option value="WARN">WARN</option>
+                    <option value="ERROR">ERROR</option>
+                  </select>
+                  <button type="button" class="btn btn-sm btn-secondary" data-jump-view="logs" data-i18n="btn_full_logs">Full Log View</button>
+                </div>
+              </div>
+              <div class="log-stream log-stream-compact mono" id="overview-log-stream" role="log" aria-live="off"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-i18n="ov_inc_title">Recent Incidents</h2>
+                  <p class="card-subtitle" data-i18n="ov_inc_sub">Latest outages and degradation bursts</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-secondary" data-jump-view="incidents" data-i18n="btn_all_incidents">All Incidents</button>
+              </div>
+              <div class="recent-incidents-list" id="overview-incidents-list">
+                <div class="empty-inline" data-i18n="no_incidents">No incidents recorded.</div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- VIEW 2: DIAGNOSTICS (PING & TRACEROUTE) -->
+        <section class="view-panel" id="view-diagnostics" hidden>
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="diag_title">Target Diagnostics (Ping &amp; Traceroute)</h2>
+                <p class="card-subtitle" data-i18n="diag_sub">Run live packet-by-packet ping or hop-by-hop traceroute against any IP or hostname</p>
+              </div>
+            </div>
+            <div class="diag-target-bar">
+              <label class="field-inline diag-input-wrap">
+                <span data-i18n="diag_target_label">Target IP / Host</span>
+                <input type="text" class="input-text mono" id="diag-target" value="1.1.1.1" placeholder="1.1.1.1 or example.com" aria-label="Target IP or hostname">
+              </label>
+              <div class="diag-quick-chips" id="diag-quick-targets" role="group" aria-label="Quick pick targets"></div>
+            </div>
+          </article>
+
+          <div class="diag-grid">
+            <!-- Live Ping Card -->
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-i18n="diag_ping_title">Live Ping</h2>
+                  <p class="card-subtitle" data-i18n="diag_ping_sub">ICMP echo with automatic TCP/443 fallback</p>
+                </div>
+                <div class="card-controls">
+                  <label class="field-inline">
+                    <span data-i18n="diag_count">Count</span>
+                    <select class="input-select mono" id="diag-ping-count">
+                      <option value="4" selected>4</option>
+                      <option value="8">8</option>
+                      <option value="15">15</option>
+                      <option value="30">30</option>
+                    </select>
+                  </label>
+                  <button type="button" class="btn btn-sm btn-accent" id="btn-run-ping" data-i18n="btn_run_ping">Run Ping</button>
+                  <button type="button" class="btn btn-sm btn-destructive" id="btn-stop-ping" hidden data-i18n="btn_stop">Stop</button>
+                </div>
+              </div>
+
+              <div class="sla-chips mono" id="diag-ping-summary">
+                <span class="sla-chip" data-i18n="diag_ready">Ready</span>
+              </div>
+
+              <div class="canvas-wrap canvas-wrap-sm">
+                <canvas id="diag-ping-chart" aria-label="Live ping RTT chart" role="img"></canvas>
+              </div>
+
+              <div tabindex="0" role="region" aria-labelledby="diag-ping-table-title" class="table-wrapper table-wrapper-sm">
+                <table class="data-table diag-ping-table">
+                  <caption id="diag-ping-table-title" class="sr-only">Live ping samples</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="num">#</th>
+                      <th scope="col" data-i18n="col_target">Target</th>
+                      <th scope="col" data-i18n="col_method">Method</th>
+                      <th scope="col" class="num">RTT</th>
+                      <th scope="col" data-i18n="col_status">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="diag-ping-body">
+                    <tr><td colspan="5" class="empty-cell" data-i18n="diag_ping_empty">Click "Run Ping" to start live probing.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <!-- Live Traceroute Card -->
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-i18n="diag_trace_title">Live Traceroute</h2>
+                  <p class="card-subtitle" data-i18n="diag_trace_sub">Hop-by-hop path discovery (tracert / traceroute)</p>
+                </div>
+                <div class="card-controls">
+                  <label class="field-inline">
+                    <span data-i18n="diag_max_hops">Max Hops</span>
+                    <select class="input-select mono" id="diag-trace-hops">
+                      <option value="15">15</option>
+                      <option value="20" selected>20</option>
+                      <option value="30">30</option>
+                    </select>
+                  </label>
+                  <label class="toggle-check">
+                    <input type="checkbox" id="diag-trace-resolve">
+                    <span data-i18n="diag_resolve_dns">Resolve DNS</span>
+                  </label>
+                  <button type="button" class="btn btn-sm btn-accent" id="btn-run-trace" data-i18n="btn_run_trace">Run Traceroute</button>
+                  <button type="button" class="btn btn-sm btn-destructive" id="btn-stop-trace" hidden data-i18n="btn_stop">Stop</button>
+                </div>
+              </div>
+
+              <div class="sla-chips mono">
+                <span class="sla-chip" id="diag-trace-status" data-i18n="diag_ready">Ready</span>
+              </div>
+
+              <div tabindex="0" role="region" aria-labelledby="diag-trace-table-title" class="table-wrapper">
+                <table class="data-table diag-trace-table">
+                  <caption id="diag-trace-table-title" class="sr-only">Live traceroute hops</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="num" data-i18n="col_hop">Hop</th>
+                      <th scope="col" data-i18n="col_ip">IP Address</th>
+                      <th scope="col" class="num">RTT 1</th>
+                      <th scope="col" class="num">RTT 2</th>
+                      <th scope="col" class="num">RTT 3</th>
+                      <th scope="col" class="num" data-i18n="col_avg">Avg</th>
+                      <th scope="col" data-i18n="col_status">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="diag-trace-body">
+                    <tr><td colspan="7" class="empty-cell" data-i18n="diag_trace_empty">Click "Run Traceroute" to trace the network path.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+
+          <div class="diag-grid">
+            <!-- Live MTR Card -->
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-i18n="diag_mtr_title">Live MTR</h2>
+                  <p class="card-subtitle" data-i18n="diag_mtr_sub">Continuous hop-by-hop latency &amp; packet loss matrix</p>
+                </div>
+                <div class="card-controls">
+                  <label class="field-inline">
+                    <span data-i18n="diag_cycles">Cycles</span>
+                    <select class="input-select mono" id="diag-mtr-cycles">
+                      <option value="3">3</option>
+                      <option value="5" selected>5</option>
+                      <option value="10">10</option>
+                    </select>
+                  </label>
+                  <label class="field-inline">
+                    <span data-i18n="diag_max_hops">Max Hops</span>
+                    <select class="input-select mono" id="diag-mtr-hops">
+                      <option value="15">15</option>
+                      <option value="20" selected>20</option>
+                      <option value="30">30</option>
+                    </select>
+                  </label>
+                  <button type="button" class="btn btn-sm btn-accent" id="btn-run-mtr" data-i18n="btn_run_mtr">Run MTR</button>
+                  <button type="button" class="btn btn-sm btn-destructive" id="btn-stop-mtr" hidden data-i18n="btn_stop">Stop</button>
+                </div>
+              </div>
+
+              <div class="sla-chips mono">
+                <span class="sla-chip" id="diag-mtr-status" data-i18n="diag_ready">Ready</span>
+              </div>
+
+              <div tabindex="0" role="region" aria-labelledby="diag-mtr-table-title" class="table-wrapper">
+                <table class="data-table diag-mtr-table">
+                  <caption id="diag-mtr-table-title" class="sr-only">Live MTR hop statistics</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="num" data-i18n="col_hop">Hop</th>
+                      <th scope="col" data-i18n="col_ip">IP Address</th>
+                      <th scope="col" class="num" data-i18n="col_loss_pct">Loss %</th>
+                      <th scope="col" class="num" data-i18n="col_last">Last</th>
+                      <th scope="col" class="num" data-i18n="col_avg">Avg</th>
+                      <th scope="col" class="num" data-i18n="col_best">Best</th>
+                      <th scope="col" class="num" data-i18n="col_worst">Worst</th>
+                    </tr>
+                  </thead>
+                  <tbody id="diag-mtr-body">
+                    <tr><td colspan="7" class="empty-cell" data-i18n="diag_mtr_empty">Click "Run MTR" to start continuous hop analysis.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <!-- Bufferbloat Test Card -->
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title" data-i18n="diag_bb_title">Bufferbloat Test</h2>
+                  <p class="card-subtitle" data-i18n="diag_bb_sub">Full-saturation Download + Upload stress test to detect router queue bloat</p>
+                </div>
+                <div class="card-controls">
+                  <label class="field-inline">
+                    <span data-i18n="bb_duration">Duration</span>
+                    <select class="input-select mono" id="diag-bb-duration">
+                      <option value="5">5s</option>
+                      <option value="10" selected>10s</option>
+                      <option value="15">15s</option>
+                    </select>
+                  </label>
+                  <button type="button" class="btn btn-sm btn-accent" id="btn-run-bb" data-i18n="btn_run_bb">Run Bufferbloat</button>
+                  <button type="button" class="btn btn-sm btn-destructive" id="btn-stop-bb" hidden data-i18n="btn_stop">Stop</button>
+                </div>
+              </div>
+
+              <div class="bb-progress-wrap">
+                <div class="bb-phase-bar">
+                  <div class="bb-phase-pills mono">
+                    <span class="bb-phase-pill" id="bb-pill-idle" data-i18n="bb_phase_idle">Idle</span>
+                    <span class="bb-phase-pill" id="bb-pill-download" data-i18n="bb_phase_dl">Download</span>
+                    <span class="bb-phase-pill" id="bb-pill-upload" data-i18n="bb_phase_ul">Upload</span>
+                    <span class="bb-phase-pill" id="bb-pill-done" data-i18n="bb_phase_done">Done</span>
+                  </div>
+                  <span class="sla-chip mono" id="diag-bb-status" data-i18n="diag_ready">Ready</span>
+                  <span class="mono muted" id="diag-bb-timer">0%</span>
+                </div>
+                <div class="bb-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="diag-bb-progressbar">
+                  <div class="bb-progress-fill" id="diag-bb-progress-fill" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div class="bb-result-layout" id="diag-bb-results">
+                <div class="bb-grade-box">
+                  <span class="bb-grade-label" data-i18n="bb_grade_label">Grade</span>
+                  <span class="bb-grade-badge mono" id="diag-bb-grade">—</span>
+                </div>
+                <div class="bb-metrics-grid bb-metrics-grid-3">
+                  <div class="bb-metric">
+                    <span class="bb-metric-label" data-i18n="bb_idle_rtt">Idle Baseline</span>
+                    <span class="bb-metric-val mono" id="bb-idle-rtt">—</span>
+                    <span class="bb-metric-sub mono" id="bb-idle-jitter">Jitter: —</span>
+                  </div>
+                  <div class="bb-metric">
+                    <span class="bb-metric-label" data-i18n="bb_download_mbps">Download Load</span>
+                    <span class="bb-metric-val mono accent-info" id="bb-download-mbps">—</span>
+                    <span class="bb-metric-sub mono" id="bb-dl-latency">RTT: — • Δ —</span>
+                  </div>
+                  <div class="bb-metric">
+                    <span class="bb-metric-label" data-i18n="bb_upload_mbps">Upload Load</span>
+                    <span class="bb-metric-val mono accent-ok" id="bb-upload-mbps">—</span>
+                    <span class="bb-metric-sub mono" id="bb-ul-latency">RTT: — • Δ —</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="canvas-wrap canvas-wrap-sm">
+                <canvas id="diag-bb-chart" aria-label="Live Bufferbloat RTT and throughput chart" role="img"></canvas>
+              </div>
+              <div class="bb-offline-note" id="bb-offline-note" hidden></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- VIEW 3: LIVE LOGS -->
+        <section class="view-panel" id="view-logs" hidden>
+          <article class="card full-height-card">
+            <div class="toolbar">
+              <div class="toolbar-group" role="group" aria-label="Log severity filter">
+                <button type="button" class="chip is-active" data-log-level="ALL" data-i18n="filter_all">All</button>
+                <button type="button" class="chip" data-log-level="OK">OK</button>
+                <button type="button" class="chip" data-log-level="INFO">Info</button>
+                <button type="button" class="chip" data-log-level="WARN">Warn</button>
+                <button type="button" class="chip" data-log-level="ERROR">Error</button>
+              </div>
+
+              <div class="toolbar-group">
+                <select class="input-select" id="logs-category-filter" aria-label="Filter logs by category">
+                  <option value="ALL" data-i18n="opt_all_categories">All Categories</option>
+                  <option value="PROBE">PROBE</option>
+                  <option value="INCIDENT">INCIDENT</option>
+                  <option value="DIAG">DIAG</option>
+                  <option value="SYSTEM">SYSTEM</option>
+                  <option value="REPORT">REPORT</option>
+                  <option value="CONFIG">CONFIG</option>
+                </select>
+                <input type="search" class="input-text" id="logs-search" placeholder="Search logs..." data-i18n-placeholder="ph_search_logs" aria-label="Search logs">
+              </div>
+
+              <div class="toolbar-group">
+                <label class="toggle-check">
+                  <input type="checkbox" id="logs-autoscroll" checked>
+                  <span data-i18n="logs_autoscroll">Auto-scroll</span>
+                </label>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-copy-logs" data-i18n="btn_copy_logs">Copy Visible</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-clear-logs" data-i18n="btn_clear_logs">Clear View</button>
+              </div>
+            </div>
+
+            <div class="log-meta-bar mono">
+              <span id="logs-count-label">Showing 0 entries</span>
+            </div>
+
+            <div class="log-stream log-stream-full mono" id="full-log-stream" role="log" aria-live="off"></div>
+          </article>
+        </section>
+
+        <!-- VIEW 4: ACTIVE APPS -->
+        <section class="view-panel" id="view-apps" hidden>
+          <div class="kpi-grid kpi-grid-3">
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="apps_dl">System Download</div>
+              <div class="kpi-value mono accent-info" id="apps-dl-rate">—</div>
+              <div class="kpi-sub" data-i18n="apps_dl_sub">Live NIC receive throughput</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="apps_ul">System Upload</div>
+              <div class="kpi-value mono accent-ok" id="apps-ul-rate">—</div>
+              <div class="kpi-sub" data-i18n="apps_ul_sub">Live NIC transmit throughput</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="apps_sockets">Active Sockets</div>
+              <div class="kpi-value mono" id="apps-total-sockets">0</div>
+              <div class="kpi-sub" id="apps-updated-sub">Updated: —</div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="apps_spark_title">Live Throughput Sparkline</h2>
+                <p class="card-subtitle" data-i18n="apps_spark_sub">Rolling 2-minute system download vs. upload bytes/sec</p>
+              </div>
+            </div>
+            <div class="canvas-wrap canvas-wrap-sm">
+              <canvas id="bandwidth-chart" aria-label="Live download and upload throughput chart" role="img"></canvas>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <input type="search" class="input-text" id="apps-search" placeholder="Filter app, PID, or endpoint..." data-i18n-placeholder="ph_filter_apps" aria-label="Filter active applications">
+                <label class="toggle-check">
+                  <input type="checkbox" id="apps-include-local">
+                  <span data-i18n="apps_include_local">Include local / listening sockets</span>
+                </label>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-refresh-apps" data-i18n="btn_refresh_now">Refresh Now</button>
+              </div>
+            </div>
+
+            <div class="banner-warn" id="apps-access-banner" hidden>
+              <span id="apps-access-text"></span>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="apps-table-title" class="table-wrapper">
+              <table class="data-table apps-table">
+                <caption id="apps-table-title" class="sr-only">Active applications and network connections</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-i18n="col_app">Application / Service</th>
+                    <th scope="col" class="num">PID</th>
+                    <th scope="col" data-i18n="col_proto">Proto</th>
+                    <th scope="col" class="num" data-i18n="col_established">Established</th>
+                    <th scope="col" class="num" data-i18n="col_total">Total</th>
+                    <th scope="col" data-i18n="col_endpoints">Remote Endpoints</th>
+                  </tr>
+                </thead>
+                <tbody id="apps-table-body">
+                  <tr><td colspan="6" class="empty-cell" data-i18n="apps_loading">Loading active network applications...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- VIEW 5: INCIDENTS -->
+        <section class="view-panel" id="view-incidents" hidden>
+          <article class="card">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <label class="field-inline">
+                  <span data-i18n="lbl_window">Window</span>
+                  <select class="input-select" id="incidents-window">
+                    <option value="1h">1h</option>
+                    <option value="6h">6h</option>
+                    <option value="24h" selected>24h</option>
+                    <option value="7d">7d</option>
+                    <option value="30d">30d</option>
+                    <option value="all" data-i18n="opt_all_time">All Time</option>
+                  </select>
+                </label>
+                <label class="field-inline">
+                  <span data-i18n="lbl_type">Type</span>
+                  <select class="input-select" id="incidents-type">
+                    <option value="ALL" data-i18n="opt_all_types">All Types</option>
+                    <option value="ISP_OUTAGE">ISP_OUTAGE</option>
+                    <option value="LOCAL_OUTAGE">LOCAL_OUTAGE</option>
+                    <option value="DEGRADED_BURST">DEGRADED_BURST</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-refresh-incidents" data-i18n="btn_refresh">Refresh</button>
+              </div>
+              <div class="sla-chips mono" id="incidents-sla-chips"></div>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="incidents-table-title" class="table-wrapper">
+              <table class="data-table incidents-table">
+                <caption id="incidents-table-title" class="sr-only">Recorded connectivity incidents</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-i18n="col_started">Started (Local)</th>
+                    <th scope="col" data-i18n="col_ended">Ended</th>
+                    <th scope="col" class="num" data-i18n="col_duration">Duration</th>
+                    <th scope="col" data-i18n="col_type">Type</th>
+                    <th scope="col" class="num" data-i18n="col_peak_rtt">Peak RTT</th>
+                    <th scope="col" class="num" data-i18n="col_avg_loss">Avg Loss</th>
+                    <th scope="col" data-i18n="col_state">State</th>
+                  </tr>
+                </thead>
+                <tbody id="incidents-table-body">
+                  <tr><td colspan="7" class="empty-cell" data-i18n="inc_empty">No incidents in selected window.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- VIEW 6: REPORTS & EXPORT -->
+        <section class="view-panel" id="view-reports" hidden>
+          <div class="reports-actions-grid">
+            <article class="card">
+              <h2 class="card-title" data-i18n="rep_gen_title">Generate Visual Report</h2>
+              <p class="card-subtitle" data-i18n="rep_gen_sub">Creates dark-themed PNG dashboard, Markdown summary, and standalone HTML log.</p>
+              <div class="form-row-inline">
+                <label class="field-inline">
+                  <span data-i18n="lbl_window">Window</span>
+                  <select class="input-select" id="report-window">
+                    <option value="1h">1h</option>
+                    <option value="6h">6h</option>
+                    <option value="24h" selected>24h</option>
+                    <option value="7d">7d</option>
+                    <option value="30d">30d</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-accent" id="btn-generate-report" data-i18n="btn_gen_report">Generate Report</button>
+                <button type="button" class="btn btn-secondary" id="btn-generate-demo" data-i18n="btn_gen_demo">Generate 24h Demo</button>
+              </div>
+            </article>
+
+            <article class="card">
+              <h2 class="card-title" data-i18n="rep_exp_title">Export CSV Data</h2>
+              <p class="card-subtitle" data-i18n="rep_exp_sub">Download raw measurements or incident history from SQLite WAL storage.</p>
+              <div class="form-row-inline">
+                <label class="field-inline">
+                  <span data-i18n="lbl_dataset">Dataset</span>
+                  <select class="input-select" id="export-type">
+                    <option value="measurements" data-i18n="opt_measurements">Measurements</option>
+                    <option value="incidents" data-i18n="opt_incidents">Incidents</option>
+                  </select>
+                </label>
+                <label class="field-inline">
+                  <span data-i18n="lbl_window">Window</span>
+                  <select class="input-select" id="export-window">
+                    <option value="1h">1h</option>
+                    <option value="24h" selected>24h</option>
+                    <option value="7d">7d</option>
+                    <option value="30d">30d</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-secondary" id="btn-export-csv" data-i18n="btn_download_csv">Download CSV</button>
+              </div>
+            </article>
+
+            <article class="card">
+              <h2 class="card-title" data-i18n="rep_ev_title">ISP Evidence Pack (Print / PDF)</h2>
+              <p class="card-subtitle" data-i18n="rep_ev_sub">Printable SLA &amp; outage dossier with P95/P99 latency, hourly peaks, and captured snapshots.</p>
+              <div class="form-row-inline">
+                <label class="field-inline">
+                  <span data-i18n="lbl_window">Window</span>
+                  <select class="input-select" id="evidence-window">
+                    <option value="24h">24h</option>
+                    <option value="7d" selected>7d</option>
+                    <option value="30d">30d</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-accent" id="btn-open-evidence" data-i18n="btn_open_evidence">Open Evidence Pack</button>
+              </div>
+            </article>
+          </div>
+
+          <article class="card" id="latest-report-card" hidden>
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="rep_latest_title">Latest Report Preview</h2>
+                <p class="card-subtitle mono" id="latest-report-meta" data-i18n="rep_latest_sub">Most recent visual report bundle</p>
+              </div>
+              <div class="action-links" id="latest-report-actions"></div>
+            </div>
+            <div class="latest-report-preview">
+              <img id="latest-report-img" alt="Latest StillUp generated report dashboard" />
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="rep_lib_title">Generated Reports Library</h2>
+                <p class="card-subtitle" data-i18n="rep_lib_sub">Saved bundles in configured reports directory</p>
+              </div>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-refresh-reports" data-i18n="btn_refresh_list">Refresh List</button>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="reports-table-title" class="table-wrapper">
+              <table class="data-table reports-table">
+                <caption id="reports-table-title" class="sr-only">Generated report bundles</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-i18n="col_bundle">Report Bundle</th>
+                    <th scope="col" data-i18n="col_modified">Modified</th>
+                    <th scope="col" class="num" data-i18n="col_size">Size</th>
+                    <th scope="col" data-i18n="col_actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="reports-table-body">
+                  <tr><td colspan="4" class="empty-cell" data-i18n="rep_empty">No reports generated yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- VIEW 7: SETTINGS -->
+        <section class="view-panel" id="view-settings" hidden>
+          <form class="card settings-form" id="settings-form">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="set_title">Monitoring &amp; Threshold Configuration</h2>
+                <p class="card-subtitle" data-i18n="set_sub">Changes validate against StillUp rules, persist to config.yaml, and hot-reload the monitor.</p>
+              </div>
+              <div class="card-controls">
+                <button type="button" class="btn btn-secondary" id="btn-reset-settings" data-i18n="btn_reset">Reset</button>
+                <button type="submit" class="btn btn-accent" id="btn-save-settings" data-i18n="btn_save_apply">Save &amp; Apply</button>
+              </div>
+            </div>
+
+            <div class="settings-grid">
+              <div class="form-field">
+                <label for="cfg-interval" data-i18n="cfg_interval">Probe Interval (sec)</label>
+                <input id="cfg-interval" name="probe_interval_sec" type="number" step="0.5" min="0.5" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-packets" data-i18n="cfg_packets">Packets per Probe</label>
+                <input id="cfg-packets" name="packets_per_probe" type="number" min="1" step="1" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-timeout" data-i18n="cfg_timeout">Timeout (sec)</label>
+                <input id="cfg-timeout" name="timeout_sec" type="number" step="0.1" min="0.2" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-gateway" data-i18n="cfg_gateway">Default Gateway ("auto" or IP)</label>
+                <input id="cfg-gateway" name="gateway" type="text" required class="input-text mono">
+              </div>
+
+              <div class="form-field form-field-wide">
+                <label for="cfg-targets" data-i18n="cfg_targets">Public Targets (comma-separated IPs or hostnames)</label>
+                <input id="cfg-targets" name="public_targets" type="text" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-high-latency" data-i18n="cfg_high_latency">High Latency Threshold (ms)</label>
+                <input id="cfg-high-latency" name="high_latency_ms" type="number" step="1" min="1" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-loss" data-i18n="cfg_loss">Packet Loss Threshold (%)</label>
+                <input id="cfg-loss" name="packet_loss_pct" type="number" step="0.5" min="0" max="100" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-fail-streak" data-i18n="cfg_fail_streak">Outage Consecutive Failures</label>
+                <input id="cfg-fail-streak" name="outage_consecutive_failures" type="number" min="1" step="1" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-rec-streak" data-i18n="cfg_rec_streak">Recovery Consecutive Successes</label>
+                <input id="cfg-rec-streak" name="recovery_consecutive_successes" type="number" min="1" step="1" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-report-hours" data-i18n="cfg_report_hours">Scheduled Report Interval (hours)</label>
+                <input id="cfg-report-hours" name="scheduled_report_interval_hours" type="number" step="0.5" min="0.5" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-retention" data-i18n="cfg_retention">Data Retention (days)</label>
+                <input id="cfg-retention" name="retention_days" type="number" min="1" step="1" required class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-sla-target" data-i18n="cfg_sla_target">SLA Target Uptime (%)</label>
+                <input id="cfg-sla-target" name="sla_target_pct" type="number" step="0.1" min="1" max="100" required class="input-text mono">
+              </div>
+            </div>
+          </form>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="alerts_title">Alerts &amp; Webhooks</h2>
+                <p class="card-subtitle" data-i18n="alerts_sub">Desktop notifications, audio chime, jitter threshold, quiet hours, and privacy-safe webhook dispatch</p>
+              </div>
+              <div class="card-controls">
+                <button type="button" class="btn btn-secondary" id="btn-test-alert" data-i18n="btn_test_alert">Send Test Alert</button>
+              </div>
+            </div>
+
+            <div class="settings-grid">
+              <div class="form-field">
+                <label class="toggle-check">
+                  <input id="cfg-alert-desktop" type="checkbox">
+                  <span data-i18n="cfg_alert_desktop">Desktop Notifications</span>
+                </label>
+              </div>
+
+              <div class="form-field">
+                <label class="toggle-check">
+                  <input id="cfg-alert-sound" type="checkbox">
+                  <span data-i18n="cfg_alert_sound">Audio Alert Chime</span>
+                </label>
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-alert-jitter" data-i18n="cfg_alert_jitter">High Jitter Alert (ms)</label>
+                <input id="cfg-alert-jitter" type="number" step="1" min="1" class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-alert-qh-start" data-i18n="cfg_alert_qh_start">Quiet Hours Start (HH:MM)</label>
+                <input id="cfg-alert-qh-start" type="text" placeholder="23:00" class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-alert-qh-end" data-i18n="cfg_alert_qh_end">Quiet Hours End (HH:MM)</label>
+                <input id="cfg-alert-qh-end" type="text" placeholder="07:00" class="input-text mono">
+              </div>
+
+              <div class="form-field">
+                <label for="cfg-alert-format" data-i18n="cfg_alert_format">Webhook Format</label>
+                <select id="cfg-alert-format" class="input-select mono">
+                  <option value="generic">generic</option>
+                  <option value="discord">discord</option>
+                  <option value="telegram">telegram</option>
+                </select>
+              </div>
+
+              <div class="form-field form-field-wide">
+                <label for="cfg-alert-webhook" data-i18n="cfg_alert_webhook">Webhook URL</label>
+                <input id="cfg-alert-webhook" type="url" placeholder="https://..." class="input-text mono">
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="maint_title">Storage &amp; Maintenance</h2>
+                <p class="card-subtitle" data-i18n="maint_sub">SQLite WAL database and retention cleanup</p>
+              </div>
+              <div class="card-controls">
+                <button type="button" class="btn btn-secondary" id="btn-vacuum-db" data-i18n="btn_vacuum">Optimize DB (VACUUM)</button>
+                <a class="btn btn-secondary" id="btn-backup-db" href="/api/maintenance/backup" download data-i18n="btn_backup_db">Download Backup (.db)</a>
+                <button type="button" class="btn btn-destructive" id="btn-prune-data" data-i18n="btn_prune">Prune Old Data Now</button>
+              </div>
+            </div>
+            <div class="sla-chips mono" id="db-stats-chips" style="margin-bottom: var(--space-3);">
+              <span class="sla-chip"><span data-i18n="lbl_db_size">DB Size</span>: <strong id="db-stat-size">—</strong></span>
+              <span class="sla-chip"><span data-i18n="lbl_measurements_cnt">Measurements</span>: <strong id="db-stat-measurements">—</strong></span>
+              <span class="sla-chip"><span data-i18n="lbl_incidents_cnt">Incidents</span>: <strong id="db-stat-incidents">—</strong></span>
+              <span class="sla-chip"><span data-i18n="lbl_snapshots_cnt">Snapshots</span>: <strong id="db-stat-snapshots">—</strong></span>
+              <span class="sla-chip"><span data-i18n="lbl_journal_mode">Journal</span>: <strong id="db-stat-journal">—</strong></span>
+            </div>
+            <div class="storage-paths mono">
+              <div><span class="muted" data-i18n="lbl_db">Database:</span> <span id="cfg-db-path">—</span></div>
+              <div><span class="muted" data-i18n="lbl_reports_dir">Reports Dir:</span> <span id="cfg-reports-dir">—</span></div>
+            </div>
+          </article>
+        </section>
+
+      </main>
+
+      <!-- Bottom Author Signature Footer -->
+      <footer class="app-footer">
+        <div class="footer-left mono">
+          <span id="footer-version">StillUp v0.1.0</span>
+          <span aria-hidden="true">•</span>
+          <span>MIT License</span>
+        </div>
+        <div class="footer-right">
+          <span class="muted" data-i18n="footer_crafted">Crafted by</span>
+          <a class="author-badge mono" id="footer-author" href="https://github.com/f0rlinux-git" target="_blank" rel="noopener noreferrer">f0rlinux</a>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Native Modal Dialog: Report PNG Preview -->
+  <dialog id="report-preview-dialog" closedby="any" aria-labelledby="report-preview-title" class="modal-dialog modal-wide">
+    <div class="modal-header">
+      <h1 class="modal-title" id="report-preview-title">Report Preview</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-sm btn-secondary" autofocus data-i18n="btn_close">Close</button>
+      </form>
+    </div>
+    <div class="modal-body">
+      <img id="report-preview-img" alt="StillUp generated report dashboard">
+    </div>
+    <div class="modal-footer" id="report-preview-links"></div>
+  </dialog>
+
+  <!-- Native Modal Dialog: Confirmation -->
+  <dialog id="confirm-dialog" closedby="closerequest" aria-labelledby="confirm-dialog-title" class="modal-dialog modal-sm">
+    <h1 class="modal-title" id="confirm-dialog-title">Confirm Action</h1>
+    <p class="modal-desc" id="confirm-dialog-message"></p>
+    <form method="dialog" class="modal-actions">
+      <button type="submit" value="cancel" class="btn btn-secondary" autofocus data-i18n="btn_cancel">Cancel</button>
+      <button type="submit" value="confirm" class="btn btn-destructive" id="confirm-dialog-ok" data-i18n="btn_confirm">Confirm</button>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: Incident Detail Drawer -->
+  <dialog id="incident-drawer-dialog" closedby="any" aria-labelledby="incident-drawer-title" class="modal-dialog modal-wide">
+    <div class="modal-header">
+      <h1 class="modal-title" id="incident-drawer-title" data-i18n="inc_drawer_title">Incident Detail &amp; Auto-Diagnostics</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-sm btn-secondary" autofocus data-i18n="btn_close">Close</button>
+      </form>
+    </div>
+    <div class="modal-body inc-drawer-body">
+      <div class="sla-chips mono" id="inc-drawer-summary"></div>
+      <div class="inc-drawer-section">
+        <h2 class="section-title" data-i18n="inc_drawer_trace">Captured Traceroute Snapshot</h2>
+        <div id="inc-drawer-trace" class="inc-drawer-box mono"></div>
+      </div>
+      <div class="inc-drawer-section">
+        <h2 class="section-title" data-i18n="inc_drawer_apps">Captured Top Active Apps</h2>
+        <div id="inc-drawer-apps" class="inc-drawer-box mono"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog: Command Palette (Ctrl+K) -->
+  <dialog id="command-palette-dialog" closedby="any" aria-label="Command Palette" class="modal-dialog cmd-dialog">
+    <div class="cmd-header">
+      <input type="search" class="input-text mono cmd-input" id="cmd-palette-input" placeholder="Type a command..." data-i18n-placeholder="ph_cmd_palette" autocomplete="off">
+    </div>
+    <div class="cmd-list" id="cmd-palette-list" role="listbox"></div>
+  </dialog>
+
+  <!-- Persistent Toast Notification Region & Screen Reader Announcer -->
+  <div id="toast-region" class="toast-region" role="region" aria-label="Notifications"></div>
+  <div id="sr-announcer" aria-live="polite" class="sr-only"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

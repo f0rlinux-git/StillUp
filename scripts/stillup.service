@@ -1,0 +1,28 @@
+# StillUp systemd user service
+#
+# Installation:
+#   mkdir -p ~/.config/systemd/user
+#   cp scripts/stillup.service ~/.config/systemd/user/stillup.service
+#   # Edit WorkingDirectory and ExecStart below to match your clone & venv path
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now stillup.service
+#
+# Logs:
+#   journalctl --user -u stillup.service -f
+
+[Unit]
+Description=StillUp Internet Stability Monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/stillup
+ExecStart=%h/stillup/.venv/bin/stillup start --config %h/stillup/config.yaml
+Restart=on-failure
+RestartSec=10
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target
