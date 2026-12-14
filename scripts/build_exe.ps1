@@ -35,8 +35,43 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $ExePath = Join-Path $RepoRoot "dist\StillUp.exe"
-if (Test-Path $ExePath) {
-    Write-Host "Build succeeded: $ExePath" -ForegroundColor Green
-} else {
+if (-not (Test-Path $ExePath)) {
     throw "Expected output not found: $ExePath"
+}
+
+$PackageDir = Join-Path $RepoRoot "dist\StillUp"
+if (Test-Path $PackageDir) {
+    Remove-Item -Recurse -Force $PackageDir
+}
+New-Item -ItemType Directory -Force -Path $PackageDir | Out-Null
+Copy-Item -Force $ExePath (Join-Path $PackageDir "StillUp.exe")
+Copy-Item -Force (Join-Path $RepoRoot "config.yaml") (Join-Path $PackageDir "config.yaml")
+
+$ZipPath = Join-Path $RepoRoot "dist\StillUp-Windows.zip"
+if (Test-Path $ZipPath) {
+    Remove-Item -Force $ZipPath
+}
+Compress-Archive -Path $PackageDir -DestinationPath $ZipPath -Force
+
+$RarExe = "C:\Program Files\WinRAR\Rar.exe"
+$RarPath = Join-Path $RepoRoot "dist\StillUp-Windows.rar"
+if (Test-Path $RarExe) {
+    if (Test-Path $RarPath) {
+        Remove-Item -Force $RarPath
+    }
+    Push-Location (Join-Path $RepoRoot "dist")
+    try {
+        & $RarExe a -r -y "StillUp-Windows.rar" "StillUp"
+        if ($LASTEXITCODE -ne 0) {
+            throw "WinRAR archiving failed."
+        }
+    } finally {
+        Pop-Location
+    }
+}
+
+Write-Host "Build succeeded: $PackageDir" -ForegroundColor Green
+Write-Host "ZIP archive    : $ZipPath" -ForegroundColor Green
+if (Test-Path $RarPath) {
+    Write-Host "RAR archive    : $RarPath" -ForegroundColor Green
 }

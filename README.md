@@ -31,12 +31,13 @@ When your connection drops or lags during a call, it's hard to tell whether your
 
 ### Installation
 
-#### Option 1: Windows Executable (No Python Required)
+#### Option 1: Windows Package (No Python Required)
 
-Download the standalone `StillUp.exe` from the [Latest Release](https://github.com/f0rlinux-git/StillUp/releases/latest) ([direct download](https://github.com/f0rlinux-git/StillUp/releases/latest/download/StillUp.exe)).
+Download the packaged `StillUp` folder from the [Latest Release](https://github.com/f0rlinux-git/StillUp/releases/latest) ([`StillUp-Windows.rar`](https://github.com/f0rlinux-git/StillUp/releases/latest/download/StillUp-Windows.rar) · [`StillUp-Windows.zip`](https://github.com/f0rlinux-git/StillUp/releases/latest/download/StillUp-Windows.zip)).
 
-- Double-click `StillUp.exe` to open the live UI right away.
-- Or run CLI commands from PowerShell (`.\StillUp.exe report --demo`, `.\StillUp.exe ping 1.1.1.1`).
+- Extract the `StillUp` folder, open it, and double-click `StillUp.exe` to launch the live UI.
+- Keeping it in its own folder ensures `config.yaml`, `data/stillup.db`, and `reports/` stay neatly inside `StillUp/` instead of cluttering Downloads or Desktop.
+- You can also run CLI commands from PowerShell inside that folder (`.\StillUp.exe report --demo`, `.\StillUp.exe ping 1.1.1.1`).
 - *Note:* Because this is an unsigned open-source build, Windows SmartScreen may ask before running—click **More info → Run anyway**, or build it yourself from source with `.\scripts\build_exe.ps1`.
 
 #### Option 2: Install from Source (Python 3.11+)
@@ -175,7 +176,7 @@ journalctl --user -u stillup.service -f
 
 ### Standalone Windows `.exe` Build
 
-Build a single-file `dist\StillUp.exe` with PyInstaller (bundles the web UI and default config):
+Build `dist\StillUp\` (containing `StillUp.exe` + `config.yaml`) and ready-to-share `.zip` / `.rar` archives with PyInstaller:
 
 ```powershell
 .\scripts\build_exe.ps1
@@ -219,12 +220,13 @@ MIT License — Copyright (c) 2026 [f0rlinux](https://github.com/f0rlinux-git). 
 
 ### Kurulum
 
-#### Seçenek 1: Windows İçin Tek Dosya (.exe — Python Gerekmez)
+#### Seçenek 1: Windows Paketi (Python Gerekmez)
 
-[Son Sürüm](https://github.com/f0rlinux-git/StillUp/releases/latest) sayfasından tek dosya `StillUp.exe` uygulamasını indirin ([doğrudan indir](https://github.com/f0rlinux-git/StillUp/releases/latest/download/StillUp.exe)).
+[Son Sürüm](https://github.com/f0rlinux-git/StillUp/releases/latest) sayfasından hazır `StillUp` klasörünü indirin ([`StillUp-Windows.rar`](https://github.com/f0rlinux-git/StillUp/releases/latest/download/StillUp-Windows.rar) · [`StillUp-Windows.zip`](https://github.com/f0rlinux-git/StillUp/releases/latest/download/StillUp-Windows.zip)).
 
-- Çift tıkladığınızda canlı arayüz (`stillup ui`) doğrudan açılır.
-- İsterseniz PowerShell üzerinden CLI komutlarıyla da (`.\StillUp.exe report --demo`, `.\StillUp.exe ping 1.1.1.1`) kullanabilirsiniz.
+- Arşivdeki `StillUp` klasörünü çıkartın, içine girin ve `StillUp.exe` dosyasına çift tıklayın; canlı arayüz (`stillup ui`) doğrudan açılır.
+- Çalışma dosyaları (`config.yaml`, `data/stillup.db`, `reports/`) Masaüstü veya İndirilenler'i kirletmeden doğrudan bu `StillUp` klasörünün içinde oluşturulur.
+- İsterseniz aynı klasörde PowerShell üzerinden CLI komutlarıyla da (`.\StillUp.exe report --demo`, `.\StillUp.exe ping 1.1.1.1`) kullanabilirsiniz.
 - *Not:* İmzasız açık kaynak bir derleme olduğu için Windows SmartScreen uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** diyebilir veya `.\scripts\build_exe.ps1` ile kendiniz derleyebilirsiniz.
 
 #### Seçenek 2: Kaynak Koddan Kurulum (Python 3.11+)
@@ -363,7 +365,7 @@ journalctl --user -u stillup.service -f
 
 ### Tek Dosya Windows `.exe` Derleme
 
-PyInstaller ile web arayüzünü ve varsayılan yapılandırmayı içeren tek dosya `dist\StillUp.exe` derlemek için:
+PyInstaller ile `dist\StillUp\` klasörünü (`StillUp.exe` + `config.yaml`) ve paylaşıma hazır `.zip` / `.rar` arşivlerini derlemek için:
 
 ```powershell
 .\scripts\build_exe.ps1
