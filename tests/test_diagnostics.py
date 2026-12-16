@@ -123,29 +123,60 @@ def test_run_bufferbloat_test_online_and_offline_fallback(monkeypatch) -> None:
     async def _fake_probe(target: str, timeout_sec: float, use_tcp: list[bool]) -> float | None:
         return 25.0 if state["loaded"] else 10.0
 
+    import time
+
     class _FakeResp:
+        def __init__(self, is_post: bool = False) -> None:
+            self.status = 200
+            self.will_close = False
+            self._remaining = 0 if is_post else 200_000
+
+        def readinto(self, buf: bytearray) -> int:
+            if self._remaining <= 0:
+                return 0
+            time.sleep(0.002)
+            n = min(len(buf), self._remaining)
+            buf[:n] = b"x" * n
+            self._remaining -= n
+            return n
+
+        def read(self, size: int = -1) -> bytes:
+            return b""
+
+    class _FakeConn:
         def __init__(self) -> None:
-            self._chunks = [b"x" * 100000, b""]
+            self.sock = None
+            self._is_post = False
 
-        def read(self, _size: int = -1) -> bytes:
-            return self._chunks.pop(0) if self._chunks else b""
+        def request(self, method: str, path: str, headers=None) -> None:
+            state["loaded"] = True
+            self._is_post = method == "POST"
 
-        def __enter__(self):
-            return self
+        def putrequest(self, method: str, path: str, skip_host: bool = False) -> None:
+            state["loaded"] = True
+            self._is_post = method == "POST"
 
-        def __exit__(self, *_args):
-            return False
+        def putheader(self, key: str, value: str) -> None:
+            pass
 
-    def _fake_urlopen(req, timeout=8.0):
-        state["loaded"] = True
-        if getattr(req, "method", None) == "POST" and req.data is not None:
-            while req.data.read(65536):
-                pass
-            return _FakeResp()
-        return _FakeResp()
+        def endheaders(self) -> None:
+            pass
+
+        def send(self, data) -> None:
+            time.sleep(0.002)
+            state["loaded"] = True
+
+        def getresponse(self) -> _FakeResp:
+            return _FakeResp(is_post=self._is_post)
+
+        def close(self) -> None:
+            pass
+
+    def _fake_open_conn(host, port, timeout, ssl_context, rcvbuf=None, sndbuf=None):
+        return _FakeConn()
 
     monkeypatch.setattr(diagnostics, "_probe_once_async", _fake_probe)
-    monkeypatch.setattr(diagnostics.urllib.request, "urlopen", _fake_urlopen)
+    monkeypatch.setattr(diagnostics, "_open_https_connection", _fake_open_conn)
 
     events = list(diagnostics.run_bufferbloat_test("1.1.1.1", duration_sec=0.4, idle_sec=0.3, dl_streams=2, ul_streams=2))
     assert any(e["event"] == "sample" for e in events)
@@ -168,10 +199,10 @@ def test_run_bufferbloat_test_online_and_offline_fallback(monkeypatch) -> None:
     # Offline fallback
     state["loaded"] = False
 
-    def _fail_urlopen(req, timeout=8.0):
+    def _fail_open_conn(host, port, timeout, ssl_context, rcvbuf=None, sndbuf=None):
         raise OSError("network unreachable")
 
-    monkeypatch.setattr(diagnostics.urllib.request, "urlopen", _fail_urlopen)
+    monkeypatch.setattr(diagnostics, "_open_https_connection", _fail_open_conn)
     offline_events = list(diagnostics.run_bufferbloat_test("1.1.1.1", duration_sec=0.3, idle_sec=0.2, dl_streams=1, ul_streams=1))
     offline_done = offline_events[-1]
     assert offline_done["event"] == "done"
@@ -180,3 +211,132 @@ def test_run_bufferbloat_test_online_and_offline_fallback(monkeypatch) -> None:
     assert offline_done["upload_mbps"] is None
     assert offline_done["grade"] == "N/A"
     assert offline_done["offline_note"] is not None
+
+
+def test_run_bufferbloat_transient_error_recovery(monkeypatch) -> None:
+    import threading
+    from stillup import diagnostics
+
+    async def _fake_probe(target: str, timeout_sec: float, use_tcp: list[bool]) -> float | None:
+        return 12.0
+
+    attempts = {"count": 0}
+    lock = threading.Lock()
+
+    class _RecoveringResp:
+        def __init__(self, is_post: bool = False) -> None:
+            self.status = 200
+            self.will_close = False
+            self._remaining = 0 if is_post else 150_000
+
+        def readinto(self, buf: bytearray) -> int:
+            if self._remaining <= 0:
+                return 0
+            n = min(len(buf), self._remaining)
+            buf[:n] = b"x" * n
+            self._remaining -= n
+            return n
+
+        def read(self, size: int = -1) -> bytes:
+            return b""
+
+    class _RecoveringConn:
+        def __init__(self) -> None:
+            self.sock = None
+            self._is_post = False
+
+        def request(self, method: str, path: str, headers=None) -> None:
+            self._is_post = method == "POST"
+
+        def putrequest(self, method: str, path: str, skip_host: bool = False) -> None:
+            self._is_post = method == "POST"
+
+        def putheader(self, key: str, value: str) -> None:
+            pass
+
+        def endheaders(self) -> None:
+            pass
+
+        def send(self, data) -> None:
+            pass
+
+        def getresponse(self) -> _RecoveringResp:
+            return _RecoveringResp(is_post=self._is_post)
+
+        def close(self) -> None:
+            pass
+
+    def _flaky_open_conn(host, port, timeout, ssl_context, rcvbuf=None, sndbuf=None):
+        with lock:
+            attempts["count"] += 1
+            cur = attempts["count"]
+        if cur <= 2:
+            raise TimeoutError("transient connect timeout")
+        return _RecoveringConn()
+
+    monkeypatch.setattr(diagnostics, "_probe_once_async", _fake_probe)
+    monkeypatch.setattr(diagnostics, "_open_https_connection", _flaky_open_conn)
+
+    events = list(diagnostics.run_bufferbloat_test("1.1.1.1", duration_sec=0.5, idle_sec=0.2, dl_streams=2, ul_streams=2))
+    done = events[-1]
+    assert done["event"] == "done"
+    assert done["download_mbps"] is not None and done["download_mbps"] > 0
+    assert done["upload_mbps"] is not None and done["upload_mbps"] > 0
+
+
+def test_run_bufferbloat_cancel_unblocks_stalled_socket(monkeypatch) -> None:
+    import threading
+    import time
+    from stillup import diagnostics
+
+    async def _fake_probe(target: str, timeout_sec: float, use_tcp: list[bool]) -> float | None:
+        return 11.0
+
+    cancel_ev = threading.Event()
+    stalled_entered = threading.Event()
+
+    class _StalledResp:
+        def __init__(self, unblocked: threading.Event) -> None:
+            self.status = 200
+            self.will_close = False
+            self._unblocked = unblocked
+
+        def readinto(self, buf: bytearray) -> int:
+            stalled_entered.set()
+            self._unblocked.wait(timeout=10.0)
+            raise OSError("socket closed")
+
+    class _StalledConn:
+        def __init__(self) -> None:
+            self.sock = None
+            self._unblocked = threading.Event()
+
+        def request(self, method: str, path: str, headers=None) -> None:
+            pass
+
+        def getresponse(self) -> _StalledResp:
+            return _StalledResp(self._unblocked)
+
+        def close(self) -> None:
+            self._unblocked.set()
+
+    def _stalled_open_conn(host, port, timeout, ssl_context, rcvbuf=None, sndbuf=None):
+        return _StalledConn()
+
+    monkeypatch.setattr(diagnostics, "_probe_once_async", _fake_probe)
+    monkeypatch.setattr(diagnostics, "_open_https_connection", _stalled_open_conn)
+
+    def _trigger_cancel() -> None:
+        stalled_entered.wait(timeout=2.0)
+        cancel_ev.set()
+
+    canceller = threading.Thread(target=_trigger_cancel, daemon=True)
+    canceller.start()
+
+    t0 = time.perf_counter()
+    events = list(diagnostics.run_bufferbloat_test("1.1.1.1", cancel_event=cancel_ev, duration_sec=5.0, idle_sec=0.2, dl_streams=2, ul_streams=1))
+    elapsed = time.perf_counter() - t0
+    canceller.join(timeout=1.0)
+
+    assert elapsed < 1.5
+    assert all(e["event"] != "done" for e in events)

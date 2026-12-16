@@ -2453,7 +2453,7 @@
     ctx.stroke();
 
     const last = samples[samples.length - 1];
-    if (last && last.rtt_ms !== null) {
+    if (last) {
       ctx.fillStyle = "#F8FAFC";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
@@ -2463,7 +2463,8 @@
           : last.phase === "upload"
             ? `UL ${Number(last.ul_mbps || 0).toFixed(1)} Mbps`
             : t("bb_phase_idle");
-      ctx.fillText(`${last.rtt_ms} ms • ${speedTxt}`, pad.left + 8, pad.top + 4);
+      const rttTxt = last.rtt_ms !== null && last.rtt_ms !== undefined ? `${last.rtt_ms} ms` : "Timeout";
+      ctx.fillText(`${rttTxt} • ${speedTxt}`, pad.left + 8, pad.top + 4);
     }
   }
 
@@ -2475,6 +2476,7 @@
       setBbPhasePills(d.phase);
     }
     if (d.idle_rtt_ms !== undefined) {
+      state.diagBbIdleRtt = d.idle_rtt_ms !== null ? Number(d.idle_rtt_ms) : null;
       $("bb-idle-rtt").textContent = d.idle_rtt_ms !== null ? `${Number(d.idle_rtt_ms).toFixed(1)} ms` : "—";
     }
     if (d.idle_jitter_ms !== undefined) {
@@ -2535,6 +2537,7 @@
     stopBufferbloat(false);
     state.diagBbDone = false;
     state.diagBbSamples = [];
+    state.diagBbIdleRtt = null;
     $("bb-idle-rtt").textContent = "—";
     $("bb-idle-jitter").textContent = "Jitter: —";
     $("bb-download-mbps").textContent = "—";
@@ -2571,10 +2574,30 @@
       state.diagBbSamples.push(s);
       setBbProgress(s.progress_pct);
       setBbPhasePills(s.phase);
-      if (s.phase === "download" && s.dl_mbps > 0) {
-        $("bb-download-mbps").textContent = `${Number(s.dl_mbps).toFixed(1)} Mbps`;
-      } else if (s.phase === "upload" && s.ul_mbps > 0) {
-        $("bb-upload-mbps").textContent = `${Number(s.ul_mbps).toFixed(1)} Mbps`;
+      if (s.phase === "download") {
+        if (s.dl_mbps > 0) {
+          $("bb-download-mbps").textContent = `${Number(s.dl_mbps).toFixed(1)} Mbps`;
+        }
+        if (s.rtt_ms !== null && s.rtt_ms !== undefined) {
+          const rttVal = Number(s.rtt_ms);
+          const deltaStr =
+            state.diagBbIdleRtt !== null
+              ? `+${Math.max(0, rttVal - state.diagBbIdleRtt).toFixed(1)} ms`
+              : "—";
+          $("bb-dl-latency").textContent = `RTT: ${rttVal.toFixed(1)} ms • Δ ${deltaStr}`;
+        }
+      } else if (s.phase === "upload") {
+        if (s.ul_mbps > 0) {
+          $("bb-upload-mbps").textContent = `${Number(s.ul_mbps).toFixed(1)} Mbps`;
+        }
+        if (s.rtt_ms !== null && s.rtt_ms !== undefined) {
+          const rttVal = Number(s.rtt_ms);
+          const deltaStr =
+            state.diagBbIdleRtt !== null
+              ? `+${Math.max(0, rttVal - state.diagBbIdleRtt).toFixed(1)} ms`
+              : "—";
+          $("bb-ul-latency").textContent = `RTT: ${rttVal.toFixed(1)} ms • Δ ${deltaStr}`;
+        }
       }
       drawDiagBbChart();
     });

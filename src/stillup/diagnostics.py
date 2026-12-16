@@ -6,14 +6,16 @@ Author: f0rlinux
 from __future__ import annotations
 
 import asyncio
+import http.client
 import ipaddress
 import platform
 import re
+import socket
+import ssl
 import subprocess
 import threading
 import time
-import urllib.error
-import urllib.request
+from collections import deque
 from collections.abc import AsyncIterator, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -456,34 +458,97 @@ def _bufferbloat_grade(delta_ms: float | None) -> str:
 
 _CLOUDFLARE_DOWN_URL = "https://speed.cloudflare.com/__down?bytes=25000000"
 _CLOUDFLARE_UP_URL = "https://speed.cloudflare.com/__up"
+_CLOUDFLARE_HOST = "speed.cloudflare.com"
+_CLOUDFLARE_PORT = 443
+_CLOUDFLARE_DOWN_PATH = "/__down?bytes=50000000"
+_CLOUDFLARE_UP_PATH = "/__up"
+_DL_CHUNK_BYTES = 262_144
+_UL_CHUNK_BYTES = 65_536
+_UL_PAYLOAD_BYTES = 16 * 1024 * 1024
+_UPLOAD_CHUNK = b"\x00" * _UL_CHUNK_BYTES
 
 
-class _CountingUploadStream:
-    """Memory-efficient file-like stream that counts uploaded bytes per chunk."""
+def _open_https_connection(
+    host: str,
+    port: int,
+    timeout: float,
+    ssl_context: ssl.SSLContext,
+    rcvbuf: int | None = None,
+    sndbuf: int | None = None,
+) -> http.client.HTTPSConnection:
+    """Open a tuned HTTPSConnection for persistent high-throughput transfers."""
+    conn = http.client.HTTPSConnection(host, port, timeout=timeout, context=ssl_context)
+    conn.connect()
+    sock = getattr(conn, "sock", None)
+    if sock is not None:
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            if rcvbuf is not None:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, rcvbuf)
+            if sndbuf is not None:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, sndbuf)
+            sock.settimeout(timeout)
+        except OSError:
+            pass
+    return conn
 
-    def __init__(
-        self,
-        total_bytes: int,
-        counter: list[int],
-        lock: threading.Lock,
-        stop_event: threading.Event,
-    ) -> None:
-        self._total = total_bytes
-        self._sent = 0
-        self._counter = counter
-        self._lock = lock
-        self._stop = stop_event
 
-    def read(self, size: int = -1) -> bytes:
-        if self._stop.is_set() or self._sent >= self._total:
-            return b""
-        remaining = self._total - self._sent
-        chunk_len = remaining if size is None or size < 0 else min(remaining, size)
-        chunk_len = min(chunk_len, 65536)
-        self._sent += chunk_len
+class _ConnectionRegistry:
+    """Thread-safe registry of active connections for instant phase shutdown."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._conns: set[Any] = set()
+        self._closed = False
+
+    def register(self, conn: Any) -> bool:
         with self._lock:
-            self._counter[0] += chunk_len
-        return b"0" * chunk_len
+            if self._closed:
+                return False
+            self._conns.add(conn)
+            return True
+
+    def unregister(self, conn: Any) -> None:
+        with self._lock:
+            self._conns.discard(conn)
+
+    def close_all(self) -> None:
+        with self._lock:
+            self._closed = True
+            conns = list(self._conns)
+            self._conns.clear()
+        for conn in conns:
+            _force_close_conn(conn)
+
+
+def _force_close_conn(conn: Any) -> None:
+    """Forcibly shut down and close an HTTP(S) connection to unblock I/O."""
+    if conn is None:
+        return
+    sock = getattr(conn, "sock", None)
+    if sock is not None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+        try:
+            sock.close()
+        except Exception:
+            pass
+    try:
+        conn.close()
+    except Exception:
+        pass
+
+
+def _join_threads_until(threads: Sequence[threading.Thread], budget_sec: float = 0.5) -> None:
+    """Join worker threads against a single shared deadline."""
+    deadline = time.perf_counter() + budget_sec
+    for th in threads:
+        remaining = deadline - time.perf_counter()
+        if remaining <= 0:
+            break
+        th.join(timeout=remaining)
 
 
 def _compute_percentile(values: Sequence[float], pct: float) -> float | None:
@@ -502,8 +567,8 @@ def run_bufferbloat_test(
     cancel_event: threading.Event | None = None,
     duration_sec: float = 10.0,
     idle_sec: float = 3.0,
-    dl_streams: int = 6,
-    ul_streams: int = 4,
+    dl_streams: int = 12,
+    ul_streams: int = 8,
 ) -> Iterator[dict[str, Any]]:
     """Measure idle vs full-saturation Download + Upload latency (bufferbloat)."""
     clean_target = validate_target(target)
@@ -513,77 +578,169 @@ def run_bufferbloat_test(
     idle_step = 0.25 if clamped_idle >= 1.0 else 0.08
     total_all_sec = clamped_idle + (2.0 * clamped_dur)
     use_tcp = [False]
+    ssl_ctx = ssl.create_default_context()
 
     def _cancelled() -> bool:
         return cancel_event is not None and cancel_event.is_set()
+
+    def _sleep_interruptible(seconds: float) -> None:
+        if seconds <= 0:
+            return
+        if cancel_event is not None:
+            cancel_event.wait(seconds)
+            return
+        time.sleep(seconds)
 
     def _run_probe_loop(
         phase_name: str,
         phase_dur: float,
         base_offset: float,
-        bytes_counter: list[int] | None = None,
-        bytes_lock: threading.Lock | None = None,
+        worker_bytes: list[int] | None = None,
         step_sec: float = 0.25,
     ) -> Iterator[dict[str, Any]]:
         rtts: list[float] = []
+        steady_rtts: list[float] = []
         mbps_samples: list[float] = []
+        steady_mbps_samples: list[float] = []
         phase_start = time.perf_counter()
-        last_bytes = 0
-        last_t = phase_start
+        warmup_sec = min(1.5, phase_dur * 0.2) if phase_dur >= 4.0 else 0.0
+        steady_start_t: float | None = None
+        steady_start_bytes = 0
+        window: deque[tuple[float, int]] = deque()
+        if worker_bytes is not None:
+            window.append((phase_start, 0))
 
-        async def _probe_single() -> float | None:
-            return await _probe_once_async(clean_target, 1.5, use_tcp)
+        probe_lock = threading.Lock()
+        pending_rtts: deque[tuple[float, float | None]] = deque()
+        probe_stop = threading.Event()
+        probe_timeout = min(1.0, max(0.3, phase_dur))
 
-        loop = asyncio.new_event_loop()
+        def _probe_worker() -> None:
+            loop = asyncio.new_event_loop()
+            try:
+                while not probe_stop.is_set() and not _cancelled():
+                    t_req = time.perf_counter()
+                    try:
+                        rtt_val = loop.run_until_complete(
+                            _probe_once_async(clean_target, probe_timeout, use_tcp)
+                        )
+                    except Exception:
+                        rtt_val = None
+                    t_done = time.perf_counter() - phase_start
+                    with probe_lock:
+                        pending_rtts.append((t_done, rtt_val))
+                    if probe_stop.is_set() or _cancelled():
+                        break
+                    spent = time.perf_counter() - t_req
+                    wait_for = max(0.02, step_sec - spent)
+                    probe_stop.wait(wait_for)
+            finally:
+                loop.close()
+
+        probe_thread = threading.Thread(
+            target=_probe_worker,
+            name=f"stillup-bb-probe-{phase_name}",
+            daemon=True,
+        )
+        probe_thread.start()
+
         try:
+            next_tick = phase_start + step_sec
             while True:
                 if _cancelled():
                     break
+
                 now = time.perf_counter()
-                elapsed = now - phase_start
-                if elapsed >= phase_dur and len(rtts) >= 1:
+                wait_rem = next_tick - now
+                while wait_rem > 0 and not _cancelled():
+                    _sleep_interruptible(min(0.05, wait_rem))
+                    now = time.perf_counter()
+                    wait_rem = next_tick - now
+
+                if _cancelled():
                     break
 
-                rtt = loop.run_until_complete(_probe_single())
-                if rtt is not None:
-                    rtts.append(rtt)
+                now = time.perf_counter()
+                elapsed2 = min(phase_dur, now - phase_start)
 
-                now2 = time.perf_counter()
-                elapsed2 = min(phase_dur, now2 - phase_start)
+                latest_rtt: float | None = None
+                with probe_lock:
+                    while pending_rtts:
+                        rtt_t, rtt_v = pending_rtts.popleft()
+                        if rtt_v is not None:
+                            rtts.append(rtt_v)
+                            if rtt_t >= warmup_sec:
+                                steady_rtts.append(rtt_v)
+                            latest_rtt = rtt_v
+
                 inst_mbps = 0.0
-                if bytes_counter is not None and bytes_lock is not None:
-                    with bytes_lock:
-                        cur_bytes = bytes_counter[0]
-                    dt = max(0.02, now2 - last_t)
-                    delta_b = max(0, cur_bytes - last_bytes)
+                if worker_bytes is not None:
+                    cur_bytes = sum(worker_bytes)
+                    if warmup_sec > 0 and steady_start_t is None and elapsed2 >= warmup_sec:
+                        steady_start_t = now
+                        steady_start_bytes = cur_bytes
+
+                    window.append((now, cur_bytes))
+                    cutoff = now - 0.75
+                    while len(window) > 2 and window[1][0] <= cutoff:
+                        window.popleft()
+
+                    base_t, base_b = window[0]
+                    dt = max(0.05, now - base_t)
+                    delta_b = max(0, cur_bytes - base_b)
                     inst_mbps = round((delta_b * 8.0) / (dt * 1_000_000.0), 2)
                     mbps_samples.append(inst_mbps)
-                    last_bytes = cur_bytes
-                    last_t = now2
+                    if elapsed2 >= warmup_sec:
+                        steady_mbps_samples.append(inst_mbps)
 
-                overall_progress = min(99, max(1, int(((base_offset + elapsed2) / total_all_sec) * 100)))
+                overall_progress = min(
+                    99, max(1, int(((base_offset + elapsed2) / total_all_sec) * 100))
+                )
                 yield {
                     "event": "sample",
                     "phase": phase_name,
                     "elapsed_sec": round(elapsed2, 2),
                     "total_sec": round(phase_dur, 2),
                     "progress_pct": overall_progress,
-                    "rtt_ms": round(rtt, 2) if rtt is not None else None,
+                    "rtt_ms": round(latest_rtt, 2) if latest_rtt is not None else None,
                     "dl_mbps": inst_mbps if phase_name == "download" else 0.0,
                     "ul_mbps": inst_mbps if phase_name == "upload" else 0.0,
                 }
 
                 if elapsed2 >= phase_dur:
                     break
-                time.sleep(min(step_sec, max(0.02, phase_dur - elapsed2)))
+                next_tick = min(phase_start + phase_dur, next_tick + step_sec)
         finally:
-            loop.close()
+            probe_stop.set()
+            probe_thread.join(timeout=0.5)
+            with probe_lock:
+                while pending_rtts:
+                    rtt_t, rtt_v = pending_rtts.popleft()
+                    if rtt_v is not None:
+                        rtts.append(rtt_v)
+                        if rtt_t >= warmup_sec:
+                            steady_rtts.append(rtt_v)
+
+        end_now = time.perf_counter()
+        total_elapsed = max(0.01, end_now - phase_start)
+        total_bytes = sum(worker_bytes) if worker_bytes is not None else 0
+        if steady_start_t is not None and end_now > steady_start_t:
+            steady_elapsed = max(0.01, end_now - steady_start_t)
+            steady_bytes = max(0, total_bytes - steady_start_bytes)
+        else:
+            steady_elapsed = total_elapsed
+            steady_bytes = total_bytes
 
         yield {
             "event": "_phase_result",
             "rtts": rtts,
+            "steady_rtts": steady_rtts,
             "mbps_samples": mbps_samples,
-            "elapsed": max(0.01, time.perf_counter() - phase_start),
+            "steady_mbps_samples": steady_mbps_samples,
+            "elapsed": total_elapsed,
+            "total_bytes": total_bytes,
+            "steady_bytes": steady_bytes,
+            "steady_elapsed": steady_elapsed,
         }
 
     # --- Phase 1: Idle ---
@@ -602,6 +759,12 @@ def run_bufferbloat_test(
     idle_p95_ms = _compute_percentile(idle_rtts, 95.0)
     idle_jitter_ms = round(calculate_jitter(idle_rtts) or 0.0, 2) if len(idle_rtts) >= 2 else None
 
+    # Best-effort DNS warm-up before download phase
+    try:
+        socket.getaddrinfo(_CLOUDFLARE_HOST, _CLOUDFLARE_PORT, type=socket.SOCK_STREAM)
+    except OSError:
+        pass
+
     # --- Phase 2: Download Saturation ---
     yield {
         "event": "phase",
@@ -613,65 +776,142 @@ def run_bufferbloat_test(
         "duration_sec": clamped_dur,
     }
 
-    dl_bytes = [0]
-    dl_lock = threading.Lock()
-    dl_errors: list[str] = []
+    n_dl = max(1, int(dl_streams))
+    dl_worker_bytes = [0] * n_dl
     dl_stop = threading.Event()
+    dl_registry = _ConnectionRegistry()
+    io_timeout = min(3.5, max(1.5, clamped_dur))
 
-    def _dl_worker() -> None:
-        while not dl_stop.is_set() and not _cancelled():
-            try:
-                req = urllib.request.Request(_CLOUDFLARE_DOWN_URL, headers={"User-Agent": "StillUp/0.1"})
-                with urllib.request.urlopen(req, timeout=8.0) as resp:
-                    while not dl_stop.is_set() and not _cancelled():
-                        chunk = resp.read(65536)
-                        if not chunk:
+    def _dl_worker(idx: int) -> None:
+        buf = bytearray(_DL_CHUNK_BYTES)
+        conn: http.client.HTTPSConnection | None = None
+        consecutive_errors = 0
+
+        try:
+            while not dl_stop.is_set() and not _cancelled():
+                try:
+                    if conn is None:
+                        conn = _open_https_connection(
+                            _CLOUDFLARE_HOST,
+                            _CLOUDFLARE_PORT,
+                            timeout=io_timeout,
+                            ssl_context=ssl_ctx,
+                            rcvbuf=1024 * 1024,
+                        )
+                        if not dl_registry.register(conn):
+                            _force_close_conn(conn)
+                            conn = None
                             break
-                        with dl_lock:
-                            dl_bytes[0] += len(chunk)
-            except Exception as exc:
-                with dl_lock:
-                    dl_errors.append(str(exc))
-                break
+
+                    conn.request(
+                        "GET",
+                        _CLOUDFLARE_DOWN_PATH,
+                        headers={
+                            "Host": _CLOUDFLARE_HOST,
+                            "User-Agent": "StillUp/0.1",
+                            "Accept-Encoding": "identity",
+                            "Connection": "keep-alive",
+                        },
+                    )
+                    resp = conn.getresponse()
+                    if not (200 <= resp.status < 300):
+                        raise http.client.HTTPException(f"HTTP {resp.status}")
+
+                    while not dl_stop.is_set() and not _cancelled():
+                        if hasattr(resp, "readinto"):
+                            n = resp.readinto(buf)
+                        else:
+                            chunk = resp.read(_DL_CHUNK_BYTES)
+                            n = len(chunk) if chunk else 0
+                        if not n:
+                            break
+                        dl_worker_bytes[idx] += n
+                        consecutive_errors = 0
+
+                    if getattr(resp, "will_close", True):
+                        dl_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                except (OSError, TimeoutError, http.client.HTTPException, ssl.SSLError, Exception):
+                    if conn is not None:
+                        dl_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                    if dl_stop.is_set() or _cancelled():
+                        break
+                    consecutive_errors += 1
+                    if consecutive_errors >= 5:
+                        break
+                    dl_stop.wait(min(0.5, 0.12 * consecutive_errors))
+        finally:
+            if conn is not None:
+                dl_registry.unregister(conn)
+                _force_close_conn(conn)
 
     dl_threads = [
-        threading.Thread(target=_dl_worker, name=f"stillup-bb-dl-{i}", daemon=True)
-        for i in range(max(1, dl_streams))
+        threading.Thread(target=_dl_worker, args=(i,), name=f"stillup-bb-dl-{i}", daemon=True)
+        for i in range(n_dl)
     ]
-    for th in dl_threads:
-        th.start()
 
     dl_rtts: list[float] = []
+    dl_steady_rtts: list[float] = []
     dl_mbps_samples: list[float] = []
+    dl_steady_mbps_samples: list[float] = []
     dl_elapsed = clamped_dur
-    for item in _run_probe_loop("download", clamped_dur, clamped_idle, dl_bytes, dl_lock, step_sec=probe_step):
-        if item["event"] == "_phase_result":
-            dl_rtts = item["rtts"]
-            dl_mbps_samples = item["mbps_samples"]
-            dl_elapsed = item["elapsed"]
-        else:
-            yield item
+    dl_total_bytes = 0
+    dl_steady_bytes = 0
+    dl_steady_elapsed = clamped_dur
+    try:
+        for th in dl_threads:
+            th.start()
 
-    dl_stop.set()
-    for th in dl_threads:
-        th.join(timeout=2.0)
+        for item in _run_probe_loop(
+            "download", clamped_dur, clamped_idle, dl_worker_bytes, step_sec=probe_step
+        ):
+            if item["event"] == "_phase_result":
+                dl_rtts = item["rtts"]
+                dl_steady_rtts = item["steady_rtts"]
+                dl_mbps_samples = item["mbps_samples"]
+                dl_steady_mbps_samples = item["steady_mbps_samples"]
+                dl_elapsed = item["elapsed"]
+                dl_total_bytes = item["total_bytes"]
+                dl_steady_bytes = item["steady_bytes"]
+                dl_steady_elapsed = item["steady_elapsed"]
+            else:
+                yield item
+    finally:
+        dl_stop.set()
+        dl_registry.close_all()
+        _join_threads_until(dl_threads, budget_sec=0.5)
 
     if _cancelled():
         return
 
+    dl_total_bytes = max(dl_total_bytes, sum(dl_worker_bytes))
     download_mbps: float | None = None
     dl_peak_mbps: float | None = None
     dl_loaded_rtt_ms: float | None = None
     dl_delta_ms: float | None = None
     dl_grade = "N/A"
-    if dl_bytes[0] > 0:
-        download_mbps = round((dl_bytes[0] * 8.0) / (dl_elapsed * 1_000_000.0), 2)
-        dl_peak_mbps = round(max(dl_mbps_samples), 2) if dl_mbps_samples else download_mbps
-        if dl_rtts:
-            dl_loaded_rtt_ms = round(sum(dl_rtts) / len(dl_rtts), 2)
+    if dl_total_bytes > 0:
+        if clamped_dur >= 4.0 and dl_steady_bytes > 0:
+            download_mbps = round((dl_steady_bytes * 8.0) / (dl_steady_elapsed * 1_000_000.0), 2)
+        else:
+            download_mbps = round((dl_total_bytes * 8.0) / (dl_elapsed * 1_000_000.0), 2)
+        peak_pool = dl_steady_mbps_samples if dl_steady_mbps_samples else dl_mbps_samples
+        dl_peak_mbps = round(max(peak_pool), 2) if peak_pool else download_mbps
+        rtt_pool = dl_steady_rtts if dl_steady_rtts else dl_rtts
+        if rtt_pool:
+            dl_loaded_rtt_ms = round(sum(rtt_pool) / len(rtt_pool), 2)
         if dl_loaded_rtt_ms is not None and idle_rtt_ms is not None:
             dl_delta_ms = round(max(0.0, dl_loaded_rtt_ms - idle_rtt_ms), 2)
             dl_grade = _bufferbloat_grade(dl_delta_ms)
+
+    # Brief interruptible drain so router download queue clears before upload begins
+    if clamped_dur >= 2.0 and not _cancelled():
+        _sleep_interruptible(0.4)
+        if _cancelled():
+            return
 
     # --- Phase 3: Upload Saturation ---
     yield {
@@ -686,77 +926,144 @@ def run_bufferbloat_test(
         "duration_sec": clamped_dur,
     }
 
-    ul_bytes = [0]
-    ul_lock = threading.Lock()
-    ul_errors: list[str] = []
+    n_ul = max(1, int(ul_streams))
+    ul_worker_bytes = [0] * n_ul
     ul_stop = threading.Event()
-    ul_payload_size = 2 * 1024 * 1024
+    ul_registry = _ConnectionRegistry()
+    ul_payload_size = _UL_PAYLOAD_BYTES
+    ul_view = memoryview(_UPLOAD_CHUNK)
 
-    def _ul_worker() -> None:
-        while not ul_stop.is_set() and not _cancelled():
-            try:
-                stream = _CountingUploadStream(ul_payload_size, ul_bytes, ul_lock, ul_stop)
-                req = urllib.request.Request(
-                    _CLOUDFLARE_UP_URL,
-                    data=stream,  # type: ignore[arg-type]
-                    method="POST",
-                    headers={
-                        "Content-Length": str(ul_payload_size),
-                        "Content-Type": "application/octet-stream",
-                        "User-Agent": "StillUp/0.1",
-                    },
-                )
-                with urllib.request.urlopen(req, timeout=8.0) as resp:
+    def _ul_worker(idx: int) -> None:
+        conn: http.client.HTTPSConnection | None = None
+        consecutive_errors = 0
+
+        try:
+            while not ul_stop.is_set() and not _cancelled():
+                try:
+                    if conn is None:
+                        conn = _open_https_connection(
+                            _CLOUDFLARE_HOST,
+                            _CLOUDFLARE_PORT,
+                            timeout=io_timeout,
+                            ssl_context=ssl_ctx,
+                        )
+                        if not ul_registry.register(conn):
+                            _force_close_conn(conn)
+                            conn = None
+                            break
+
+                    conn.putrequest("POST", _CLOUDFLARE_UP_PATH, skip_host=True)
+                    conn.putheader("Host", _CLOUDFLARE_HOST)
+                    conn.putheader("User-Agent", "StillUp/0.1")
+                    conn.putheader("Content-Type", "application/octet-stream")
+                    conn.putheader("Content-Length", str(ul_payload_size))
+                    conn.putheader("Connection", "keep-alive")
+                    conn.endheaders()
+
+                    sent = 0
+                    aborted = False
+                    while sent < ul_payload_size:
+                        if ul_stop.is_set() or _cancelled():
+                            aborted = True
+                            break
+                        chunk_len = min(_UL_CHUNK_BYTES, ul_payload_size - sent)
+                        conn.send(ul_view[:chunk_len])
+                        sent += chunk_len
+                        ul_worker_bytes[idx] += chunk_len
+                        consecutive_errors = 0
+
+                    if aborted:
+                        ul_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                        break
+
+                    resp = conn.getresponse()
                     resp.read(1024)
-            except Exception as exc:
-                with ul_lock:
-                    ul_errors.append(str(exc))
-                break
+                    if not (200 <= resp.status < 300):
+                        raise http.client.HTTPException(f"HTTP {resp.status}")
+                    if getattr(resp, "will_close", True):
+                        ul_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                except (OSError, TimeoutError, http.client.HTTPException, ssl.SSLError, Exception):
+                    if conn is not None:
+                        ul_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                    if ul_stop.is_set() or _cancelled():
+                        break
+                    consecutive_errors += 1
+                    if consecutive_errors >= 5:
+                        break
+                    ul_stop.wait(min(0.5, 0.12 * consecutive_errors))
+        finally:
+            if conn is not None:
+                ul_registry.unregister(conn)
+                _force_close_conn(conn)
 
     ul_threads = [
-        threading.Thread(target=_ul_worker, name=f"stillup-bb-ul-{i}", daemon=True)
-        for i in range(max(1, ul_streams))
+        threading.Thread(target=_ul_worker, args=(i,), name=f"stillup-bb-ul-{i}", daemon=True)
+        for i in range(n_ul)
     ]
-    for th in ul_threads:
-        th.start()
 
     ul_rtts: list[float] = []
+    ul_steady_rtts: list[float] = []
     ul_mbps_samples: list[float] = []
+    ul_steady_mbps_samples: list[float] = []
     ul_elapsed = clamped_dur
-    for item in _run_probe_loop(
-        "upload", clamped_dur, clamped_idle + clamped_dur, ul_bytes, ul_lock, step_sec=probe_step
-    ):
-        if item["event"] == "_phase_result":
-            ul_rtts = item["rtts"]
-            ul_mbps_samples = item["mbps_samples"]
-            ul_elapsed = item["elapsed"]
-        else:
-            yield item
+    ul_total_bytes = 0
+    ul_steady_bytes = 0
+    ul_steady_elapsed = clamped_dur
+    try:
+        for th in ul_threads:
+            th.start()
 
-    ul_stop.set()
-    for th in ul_threads:
-        th.join(timeout=2.0)
+        for item in _run_probe_loop(
+            "upload", clamped_dur, clamped_idle + clamped_dur, ul_worker_bytes, step_sec=probe_step
+        ):
+            if item["event"] == "_phase_result":
+                ul_rtts = item["rtts"]
+                ul_steady_rtts = item["steady_rtts"]
+                ul_mbps_samples = item["mbps_samples"]
+                ul_steady_mbps_samples = item["steady_mbps_samples"]
+                ul_elapsed = item["elapsed"]
+                ul_total_bytes = item["total_bytes"]
+                ul_steady_bytes = item["steady_bytes"]
+                ul_steady_elapsed = item["steady_elapsed"]
+            else:
+                yield item
+    finally:
+        ul_stop.set()
+        ul_registry.close_all()
+        _join_threads_until(ul_threads, budget_sec=0.5)
 
     if _cancelled():
         return
 
+    ul_total_bytes = max(ul_total_bytes, sum(ul_worker_bytes))
     upload_mbps: float | None = None
     ul_peak_mbps: float | None = None
     ul_loaded_rtt_ms: float | None = None
     ul_delta_ms: float | None = None
     ul_grade = "N/A"
-    if ul_bytes[0] > 0:
-        upload_mbps = round((ul_bytes[0] * 8.0) / (ul_elapsed * 1_000_000.0), 2)
-        ul_peak_mbps = round(max(ul_mbps_samples), 2) if ul_mbps_samples else upload_mbps
-        if ul_rtts:
-            ul_loaded_rtt_ms = round(sum(ul_rtts) / len(ul_rtts), 2)
+    if ul_total_bytes > 0:
+        if clamped_dur >= 4.0 and ul_steady_bytes > 0:
+            upload_mbps = round((ul_steady_bytes * 8.0) / (ul_steady_elapsed * 1_000_000.0), 2)
+        else:
+            upload_mbps = round((ul_total_bytes * 8.0) / (ul_elapsed * 1_000_000.0), 2)
+        peak_pool = ul_steady_mbps_samples if ul_steady_mbps_samples else ul_mbps_samples
+        ul_peak_mbps = round(max(peak_pool), 2) if peak_pool else upload_mbps
+        rtt_pool = ul_steady_rtts if ul_steady_rtts else ul_rtts
+        if rtt_pool:
+            ul_loaded_rtt_ms = round(sum(rtt_pool) / len(rtt_pool), 2)
         if ul_loaded_rtt_ms is not None and idle_rtt_ms is not None:
             ul_delta_ms = round(max(0.0, ul_loaded_rtt_ms - idle_rtt_ms), 2)
             ul_grade = _bufferbloat_grade(ul_delta_ms)
 
     # --- Phase 4: Summary ---
     offline_note: str | None = None
-    if dl_bytes[0] <= 0 and ul_bytes[0] <= 0:
+    if dl_total_bytes <= 0 and ul_total_bytes <= 0:
         offline_note = "Offline or Cloudflare speed endpoints unreachable; throughput unavailable."
 
     loaded_candidates = [v for v in (dl_loaded_rtt_ms, ul_loaded_rtt_ms) if v is not None]
