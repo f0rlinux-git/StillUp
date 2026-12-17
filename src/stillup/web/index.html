@@ -20,7 +20,7 @@
           <img class="brand-logo" src="/static/logo.png" alt="StillUp" width="30" height="30">
           <div class="brand-text">
             <span class="brand-name">StillUp</span>
-            <span class="brand-version" id="app-version">v0.1.0</span>
+            <span class="brand-version" id="app-version">v0.2.0</span>
           </div>
         </div>
         <button type="button" class="icon-btn sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar navigation" aria-expanded="true">
@@ -52,6 +52,18 @@
             <line x1="18" y1="12" x2="21" y2="12"/>
           </svg>
           <span class="nav-label" data-i18n="nav_diagnostics">Diagnostics</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="routeplot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="5" cy="18" r="2.5"/>
+            <circle cx="12" cy="6" r="2.5"/>
+            <circle cx="19" cy="14" r="2.5"/>
+            <path d="M7 16.5L10.5 8"/>
+            <path d="M13.8 7.8L17.2 12.2"/>
+          </svg>
+          <span class="nav-label" data-i18n="nav_routeplot">Route Plotter</span>
+          <span class="nav-badge mono" id="nav-badge-routeplot">0</span>
         </button>
 
         <button type="button" class="nav-item" data-view="logs">
@@ -396,8 +408,13 @@
             <div class="diag-target-bar">
               <label class="field-inline diag-input-wrap">
                 <span data-i18n="diag_target_label">Target IP / Host</span>
-                <input type="text" class="input-text mono" id="diag-target" value="1.1.1.1" placeholder="1.1.1.1 or example.com" aria-label="Target IP or hostname">
+                <input type="text" class="input-text mono" id="diag-target" list="saved-targets-datalist" value="1.1.1.1" placeholder="1.1.1.1 or example.com" aria-label="Target IP or hostname">
               </label>
+              <div class="diag-target-actions">
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-diag-save-target" title="Save target" aria-label="Save target">&#9733; <span data-i18n="st_save_ip">Save IP</span></button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-diag-saved-targets" data-i18n="st_open_book">Saved IPs</button>
+                <button type="button" class="btn btn-sm btn-accent" id="btn-diag-to-routeplot" data-i18n="btn_to_routeplot">Route Plotter &rarr;</button>
+              </div>
               <div class="diag-quick-chips" id="diag-quick-targets" role="group" aria-label="Quick pick targets"></div>
             </div>
           </article>
@@ -463,8 +480,9 @@
                   <label class="field-inline">
                     <span data-i18n="diag_max_hops">Max Hops</span>
                     <select class="input-select mono" id="diag-trace-hops">
+                      <option value="0" selected data-i18n="opt_unlimited">Unlimited (Auto)</option>
                       <option value="15">15</option>
-                      <option value="20" selected>20</option>
+                      <option value="20">20</option>
                       <option value="30">30</option>
                     </select>
                   </label>
@@ -523,8 +541,9 @@
                   <label class="field-inline">
                     <span data-i18n="diag_max_hops">Max Hops</span>
                     <select class="input-select mono" id="diag-mtr-hops">
+                      <option value="0" selected data-i18n="opt_unlimited">Unlimited (Auto)</option>
                       <option value="15">15</option>
-                      <option value="20" selected>20</option>
+                      <option value="20">20</option>
                       <option value="30">30</option>
                     </select>
                   </label>
@@ -625,6 +644,147 @@
               <div class="bb-offline-note" id="bb-offline-note" hidden></div>
             </article>
           </div>
+        </section>
+
+        <!-- VIEW 2B: ROUTE PLOTTER (PINGPLOTTER 5 STYLE) -->
+        <section class="view-panel" id="view-routeplot" hidden>
+          <!-- Multi-Tab Bar -->
+          <div class="rp-tabs-bar" id="rp-tabs-bar" role="tablist" aria-label="Route Plotter sessions"></div>
+
+          <!-- Controls Toolbar -->
+          <article class="card rp-toolbar-card">
+            <div class="rp-toolbar-top">
+              <label class="field-inline diag-input-wrap">
+                <span data-i18n="diag_target_label">Target IP / Host</span>
+                <input type="text" class="input-text mono" id="rp-target" list="saved-targets-datalist" value="1.1.1.1" placeholder="1.1.1.1 or example.com" aria-label="Route Plotter target">
+              </label>
+              <div class="diag-target-actions">
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-rp-save-target" title="Save target" aria-label="Save target">&#9733; <span data-i18n="st_save_ip">Save IP</span></button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-rp-saved-targets" data-i18n="st_open_book">Saved IPs</button>
+              </div>
+              <div class="diag-quick-chips" id="rp-quick-targets" role="group" aria-label="Quick pick targets"></div>
+            </div>
+
+            <div class="rp-toolbar-controls">
+              <div class="rp-control-group">
+                <label class="field-inline">
+                  <span data-i18n="rp_interval">Interval</span>
+                  <select class="input-select mono" id="rp-interval">
+                    <option value="1">1s</option>
+                    <option value="2.5" selected>2.5s</option>
+                    <option value="5">5s</option>
+                    <option value="10">10s</option>
+                    <option value="30">30s</option>
+                  </select>
+                </label>
+                <label class="toggle-check" title="Stop discovering after 5 consecutive silent hops">
+                  <input type="checkbox" id="rp-autostop" checked>
+                  <span data-i18n="rp_autostop">Auto-stop 5&times;*</span>
+                </label>
+                <label class="toggle-check">
+                  <input type="checkbox" id="rp-rdns" checked>
+                  <span data-i18n="rp_rdns">rDNS</span>
+                </label>
+              </div>
+
+              <div class="rp-control-actions">
+                <button type="button" class="btn btn-sm btn-accent" id="btn-rp-trace" data-i18n="rp_btn_trace">Trace</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-rp-pause" hidden data-i18n="rp_btn_pause">Pause</button>
+                <button type="button" class="btn btn-sm btn-accent" id="btn-rp-resume" hidden data-i18n="rp_btn_resume">Resume</button>
+                <button type="button" class="btn btn-sm btn-destructive" id="btn-rp-stop" hidden data-i18n="btn_stop">Stop</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-rp-reset" data-i18n="rp_btn_reset">Reset</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-rp-retrace" data-i18n="rp_btn_retrace">Re-trace</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-rp-note" data-i18n="rp_btn_note">+ Note</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-rp-export-png" data-i18n="rp_btn_png">PNG</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-rp-export-csv" data-i18n="rp_btn_csv">CSV</button>
+              </div>
+            </div>
+
+            <!-- Status / KPI Strip -->
+            <div class="rp-kpi-strip mono" id="rp-kpi-strip">
+              <span class="sla-chip" id="rp-kpi-state">Idle</span>
+              <span class="sla-chip" id="rp-kpi-resolved">IP: &mdash;</span>
+              <span class="sla-chip" id="rp-kpi-hops">Hops: 0</span>
+              <span class="sla-chip" id="rp-kpi-cycles">Cycles: 0</span>
+              <span class="sla-chip" id="rp-kpi-cur">Cur: &mdash;</span>
+              <span class="sla-chip" id="rp-kpi-avg">Avg: &mdash;</span>
+              <span class="sla-chip" id="rp-kpi-loss">Loss: &mdash;</span>
+              <span class="sla-chip rp-rootcause-chip" id="rp-kpi-rootcause">Healthy</span>
+            </div>
+          </article>
+
+          <!-- Upper Panel: Hop Table + Shared-Scale Inline Latency Bar Graph -->
+          <article class="card rp-hops-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" data-i18n="rp_hops_title">Hop Path &amp; Live Latency Matrix</h2>
+                <p class="card-subtitle" data-i18n="rp_hops_sub">Click any hop row to focus its timeline below. Shared ms scale across all hops.</p>
+              </div>
+              <div class="rp-scale-meta mono" id="rp-scale-label">Scale: 0 &ndash; 100 ms</div>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="rp-hop-table-title" class="table-wrapper rp-hop-table-wrap">
+              <table class="data-table rp-hop-table" id="rp-hop-table">
+                <caption id="rp-hop-table-title" class="sr-only">Route Plotter hop statistics and inline latency bars</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="num" data-i18n="col_hop">Hop</th>
+                    <th scope="col" class="num" data-i18n="rp_col_cnt">Cnt</th>
+                    <th scope="col" class="num" data-i18n="rp_col_pl">PL%</th>
+                    <th scope="col" data-i18n="rp_col_host">IP / Hostname</th>
+                    <th scope="col" class="num" data-i18n="rp_col_cur">Cur</th>
+                    <th scope="col" class="num" data-i18n="col_avg">Avg</th>
+                    <th scope="col" class="num" data-i18n="rp_col_min">Min</th>
+                    <th scope="col" class="num" data-i18n="rp_col_max">Max</th>
+                    <th scope="col" class="num" data-i18n="rp_col_jitter">Jitter</th>
+                    <th scope="col" class="rp-bar-col">
+                      <div class="rp-scale-header mono" id="rp-scale-header">
+                        <span>0</span>
+                        <span>25</span>
+                        <span>50</span>
+                        <span>75</span>
+                        <span>100ms</span>
+                      </div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="rp-hop-body">
+                  <tr><td colspan="10" class="empty-cell" data-i18n="rp_empty">Enter a target and click "Trace" to start continuous route plotting.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- Lower Panel: Synchronized Timeline Graph -->
+          <article class="card rp-timeline-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">
+                  <span data-i18n="rp_timeline_title">Hop Timeline</span>
+                  <span class="mono rp-timeline-hop-badge" id="rp-timeline-hop-label">&mdash;</span>
+                </h2>
+                <p class="card-subtitle" data-i18n="rp_timeline_sub">Click anywhere on the timeline to drop a timestamped note. Red bars indicate packet loss.</p>
+              </div>
+              <div class="card-controls">
+                <label class="toggle-check">
+                  <input type="checkbox" id="rp-overlay-target">
+                  <span data-i18n="rp_overlay_target">Overlay Target</span>
+                </label>
+                <div class="segmented" role="group" aria-label="Route Plotter timeline window">
+                  <button type="button" class="seg-btn" data-rp-window="60">1m</button>
+                  <button type="button" class="seg-btn is-active" data-rp-window="300">5m</button>
+                  <button type="button" class="seg-btn" data-rp-window="600">10m</button>
+                  <button type="button" class="seg-btn" data-rp-window="1800">30m</button>
+                  <button type="button" class="seg-btn" data-rp-window="3600">1h</button>
+                  <button type="button" class="seg-btn" data-rp-window="0" data-i18n="rp_win_all">All</button>
+                </div>
+              </div>
+            </div>
+            <div class="canvas-wrap rp-timeline-wrap">
+              <canvas id="rp-timeline-canvas" aria-label="Route Plotter hop latency timeline" role="img"></canvas>
+              <div class="chart-tooltip" id="rp-timeline-tooltip" hidden></div>
+            </div>
+          </article>
         </section>
 
         <!-- VIEW 3: LIVE LOGS -->
@@ -1062,7 +1222,7 @@
       <!-- Bottom Author Signature Footer -->
       <footer class="app-footer">
         <div class="footer-left mono">
-          <span id="footer-version">StillUp v0.1.0</span>
+          <span id="footer-version">StillUp v0.2.0</span>
           <span aria-hidden="true">•</span>
           <span>MIT License</span>
         </div>
@@ -1073,6 +1233,111 @@
       </footer>
     </div>
   </div>
+
+  <!-- Datalist for Saved Targets autocomplete -->
+  <datalist id="saved-targets-datalist"></datalist>
+
+  <!-- Native Modal Dialog: Saved Targets Book (IP Defteri) -->
+  <dialog id="saved-targets-dialog" closedby="any" aria-labelledby="saved-targets-title" class="modal-dialog modal-wide">
+    <div class="modal-header">
+      <h1 class="modal-title" id="saved-targets-title" data-i18n="st_dialog_title">Saved Targets &amp; Recent IPs</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-sm btn-secondary" autofocus data-i18n="btn_close">Close</button>
+      </form>
+    </div>
+    <div class="modal-body st-dialog-body">
+      <form id="st-form" class="st-form">
+        <input type="hidden" id="st-edit-id" value="">
+        <div class="st-form-grid">
+          <label class="field-stack">
+            <span data-i18n="st_field_addr">IP / Hostname</span>
+            <input type="text" class="input-text mono" id="st-form-address" placeholder="1.1.1.1 or game.example.com" required>
+          </label>
+          <label class="field-stack">
+            <span data-i18n="st_field_label">Friendly Label</span>
+            <input type="text" class="input-text" id="st-form-label" placeholder="Cloudflare DNS">
+          </label>
+          <label class="field-stack">
+            <span data-i18n="st_field_cat">Category</span>
+            <select class="input-select" id="st-form-category">
+              <option value="general" data-i18n="st_cat_general">General</option>
+              <option value="gaming" data-i18n="st_cat_gaming">Gaming</option>
+              <option value="work" data-i18n="st_cat_work">Work</option>
+              <option value="dns" data-i18n="st_cat_dns">DNS</option>
+              <option value="isp" data-i18n="st_cat_isp">ISP</option>
+            </select>
+          </label>
+          <label class="field-stack">
+            <span data-i18n="st_field_notes">Notes</span>
+            <input type="text" class="input-text" id="st-form-notes" placeholder="Optional note...">
+          </label>
+        </div>
+        <div class="st-form-footer">
+          <label class="toggle-check">
+            <input type="checkbox" id="st-form-pinned">
+            <span data-i18n="st_field_pinned">Pin to quick chips</span>
+          </label>
+          <div class="st-form-actions">
+            <button type="button" class="btn btn-sm btn-secondary" id="st-form-cancel" hidden data-i18n="btn_cancel">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-accent" id="st-form-save" data-i18n="st_btn_save">Save Target</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="st-filter-bar">
+        <input type="search" class="input-text" id="st-search-input" placeholder="Search address, label, notes..." data-i18n-placeholder="st_ph_search">
+        <select class="input-select" id="st-category-filter">
+          <option value="all" data-i18n="st_cat_all">All Categories</option>
+          <option value="general" data-i18n="st_cat_general">General</option>
+          <option value="gaming" data-i18n="st_cat_gaming">Gaming</option>
+          <option value="work" data-i18n="st_cat_work">Work</option>
+          <option value="dns" data-i18n="st_cat_dns">DNS</option>
+          <option value="isp" data-i18n="st_cat_isp">ISP</option>
+        </select>
+      </div>
+
+      <div class="st-lists-grid">
+        <div class="st-list-section">
+          <h2 class="section-title" data-i18n="st_saved_heading">Saved Targets</h2>
+          <div class="st-list" id="st-saved-list"></div>
+        </div>
+        <div class="st-list-section">
+          <h2 class="section-title" data-i18n="st_recent_heading">Recent Targets</h2>
+          <div class="st-list" id="st-recent-list"></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog: Route Plotter Annotation Note -->
+  <dialog id="rp-note-dialog" closedby="any" aria-labelledby="rp-note-title" class="modal-dialog modal-sm">
+    <div class="modal-header">
+      <h1 class="modal-title" id="rp-note-title" data-i18n="rp_note_title">Add Timeline Note</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-sm btn-secondary" data-i18n="btn_close">Close</button>
+      </form>
+    </div>
+    <form id="rp-note-form" class="modal-body st-note-form">
+      <label class="field-stack">
+        <span data-i18n="rp_note_ts">Timestamp (UTC)</span>
+        <input type="text" class="input-text mono" id="rp-note-ts" readonly>
+      </label>
+      <label class="field-stack">
+        <span data-i18n="rp_note_hop">Hop (Optional)</span>
+        <select class="input-select mono" id="rp-note-hop">
+          <option value="" data-i18n="rp_note_all_hops">All Hops / Session</option>
+        </select>
+      </label>
+      <label class="field-stack">
+        <span data-i18n="rp_note_text">Note</span>
+        <input type="text" class="input-text" id="rp-note-text" placeholder="e.g. Started game match / ISP spike" required>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-sm btn-secondary" id="rp-note-cancel" data-i18n="btn_cancel">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-accent" data-i18n="rp_note_save">Add Note</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Native Modal Dialog: Report PNG Preview -->
   <dialog id="report-preview-dialog" closedby="any" aria-labelledby="report-preview-title" class="modal-dialog modal-wide">

@@ -6,6 +6,7 @@
       skip_to_main: "Skip to main content",
       nav_overview: "Overview",
       nav_diagnostics: "Diagnostics",
+      nav_routeplot: "Route Plotter",
       nav_logs: "Live Logs",
       nav_apps: "Active Apps",
       nav_incidents: "Incidents",
@@ -240,11 +241,84 @@
       timeout: "TIMEOUT",
       bw_collecting: "Collecting live bandwidth samples...",
       diag_ping_waiting: "Send a live ping to visualize RTT...",
+      opt_unlimited: "Unlimited (Auto)",
+      btn_to_routeplot: "Route Plotter →",
+      st_save_ip: "Save IP",
+      st_open_book: "Saved IPs",
+      st_dialog_title: "Saved Targets & Recent IPs",
+      st_field_addr: "IP / Hostname",
+      st_field_label: "Friendly Label",
+      st_field_cat: "Category",
+      st_field_notes: "Notes",
+      st_field_pinned: "Pin to quick chips",
+      st_btn_save: "Save Target",
+      st_btn_update: "Update Target",
+      st_ph_search: "Search address, label, notes...",
+      st_cat_all: "All Categories",
+      st_cat_general: "General",
+      st_cat_gaming: "Gaming",
+      st_cat_work: "Work",
+      st_cat_dns: "DNS",
+      st_cat_isp: "ISP",
+      st_saved_heading: "Saved Targets",
+      st_recent_heading: "Recent Targets",
+      st_empty_saved: "No saved targets match your filter.",
+      st_empty_recent: "No recent targets recorded yet.",
+      st_pin: "Pin",
+      st_unpin: "Unpin",
+      st_monitor_on: "Monitored",
+      st_monitor_off: "Monitor",
+      st_edit: "Edit",
+      st_delete: "Delete",
+      st_saved_toast: "Target saved",
+      st_deleted_toast: "Target deleted",
+      rp_interval: "Interval",
+      rp_autostop: "Auto-stop 5×*",
+      rp_rdns: "rDNS",
+      rp_btn_trace: "Trace",
+      rp_btn_pause: "Pause",
+      rp_btn_resume: "Resume",
+      rp_btn_reset: "Reset",
+      rp_btn_retrace: "Re-trace",
+      rp_btn_note: "+ Note",
+      rp_btn_png: "PNG",
+      rp_btn_csv: "CSV",
+      rp_hops_title: "Hop Path & Live Latency Matrix",
+      rp_hops_sub: "Click any hop row to focus its timeline below. Shared ms scale across all hops.",
+      rp_col_cnt: "Cnt",
+      rp_col_pl: "PL%",
+      rp_col_host: "IP / Hostname",
+      rp_col_cur: "Cur",
+      rp_col_min: "Min",
+      rp_col_max: "Max",
+      rp_col_jitter: "Jitter",
+      rp_empty: "Enter a target and click \"Trace\" to start continuous route plotting.",
+      rp_timeline_title: "Hop Timeline",
+      rp_timeline_sub: "Click anywhere on the timeline to drop a timestamped note. Red bars indicate packet loss.",
+      rp_overlay_target: "Overlay Target",
+      rp_win_all: "All",
+      rp_note_title: "Add Timeline Note",
+      rp_note_ts: "Timestamp (UTC)",
+      rp_note_hop: "Hop (Optional)",
+      rp_note_all_hops: "All Hops / Session",
+      rp_note_text: "Note",
+      rp_note_save: "Add Note",
+      rp_state_idle: "Idle",
+      rp_state_discovering: "Discovering...",
+      rp_state_running: "Live",
+      rp_state_paused: "Paused",
+      rp_state_stopped: "Stopped",
+      rp_state_error: "Error",
+      rp_healthy: "Healthy (0% Loss)",
+      rp_ratelimit_only: "ICMP Rate-Limit Only",
+      rp_root_cause: "Root Cause",
+      rp_max_tabs: "Maximum 4 concurrent Route Plotter tabs allowed.",
     },
     tr: {
       skip_to_main: "Ana içeriğe atla",
       nav_overview: "Genel Bakış",
       nav_diagnostics: "Tanılama (Ping/Trace)",
+      nav_routeplot: "Rota Çizer (Route Plotter)",
       nav_logs: "Canlı Loglar",
       nav_apps: "Aktif Uygulamalar",
       nav_incidents: "Kesintiler",
@@ -479,6 +553,78 @@
       timeout: "ZAMAN AŞIMI",
       bw_collecting: "Canlı bant genişliği örnekleri toplanıyor...",
       diag_ping_waiting: "RTT grafiği için canlı ping başlatın...",
+      opt_unlimited: "Sınırsız (Otomatik)",
+      btn_to_routeplot: "Rota Çizer →",
+      st_save_ip: "IP Kaydet",
+      st_open_book: "IP Defteri",
+      st_dialog_title: "Kayıtlı Hedefler & Son IP'ler",
+      st_field_addr: "IP / Alan Adı",
+      st_field_label: "Etiket / İsim",
+      st_field_cat: "Kategori",
+      st_field_notes: "Notlar",
+      st_field_pinned: "Hızlı butonlara sabitle",
+      st_btn_save: "Hedefi Kaydet",
+      st_btn_update: "Hedefi Güncelle",
+      st_ph_search: "Adres, etiket veya not ara...",
+      st_cat_all: "Tüm Kategoriler",
+      st_cat_general: "Genel",
+      st_cat_gaming: "Oyun",
+      st_cat_work: "İş",
+      st_cat_dns: "DNS",
+      st_cat_isp: "İSS / ISP",
+      st_saved_heading: "Kayıtlı Hedefler",
+      st_recent_heading: "Son Kullanılanlar",
+      st_empty_saved: "Filtreyle eşleşen kayıtlı hedef yok.",
+      st_empty_recent: "Henüz son kullanılan hedef yok.",
+      st_pin: "Sabitle",
+      st_unpin: "Kaldır",
+      st_monitor_on: "İzleniyor",
+      st_monitor_off: "İzle",
+      st_edit: "Düzenle",
+      st_delete: "Sil",
+      st_saved_toast: "Hedef kaydedildi",
+      st_deleted_toast: "Hedef silindi",
+      rp_interval: "Aralık",
+      rp_autostop: "Oto-dur 5×*",
+      rp_rdns: "rDNS",
+      rp_btn_trace: "İzle",
+      rp_btn_pause: "Duraklat",
+      rp_btn_resume: "Sürdür",
+      rp_btn_reset: "Sıfırla",
+      rp_btn_retrace: "Yeniden İzle",
+      rp_btn_note: "+ Not",
+      rp_btn_png: "PNG",
+      rp_btn_csv: "CSV",
+      rp_hops_title: "Atlama (Hop) Yolu & Canlı Gecikme Matrisi",
+      rp_hops_sub: "Zaman çizelgesini görmek için bir satıra tıklayın. Tüm atlamalar ortak ms ölçeğindedir.",
+      rp_col_cnt: "Adet",
+      rp_col_pl: "Kayıp%",
+      rp_col_host: "IP / Sunucu Adı",
+      rp_col_cur: "Anlık",
+      rp_col_min: "Min",
+      rp_col_max: "Maks",
+      rp_col_jitter: "Jitter",
+      rp_empty: "Sürekli rota çizimi başlatmak için hedef girip \"İzle\"ye tıklayın.",
+      rp_timeline_title: "Atlama Zaman Çizelgesi",
+      rp_timeline_sub: "Zaman damgalı not eklemek için grafiğe tıklayın. Kırmızı çubuklar paket kaybını gösterir.",
+      rp_overlay_target: "Hedefi Üstüne Çiz",
+      rp_win_all: "Tümü",
+      rp_note_title: "Zaman Çizelgesi Notu Ekle",
+      rp_note_ts: "Zaman Damgası (UTC)",
+      rp_note_hop: "Atlama / Hop (İsteğe Bağlı)",
+      rp_note_all_hops: "Tüm Atlamalar / Oturum",
+      rp_note_text: "Not",
+      rp_note_save: "Not Ekle",
+      rp_state_idle: "Hazır",
+      rp_state_discovering: "Keşfediliyor...",
+      rp_state_running: "Canlı",
+      rp_state_paused: "Duraklatıldı",
+      rp_state_stopped: "Durduruldu",
+      rp_state_error: "Hata",
+      rp_healthy: "Sağlıklı (%0 Kayıp)",
+      rp_ratelimit_only: "Yalnızca ICMP Hız Sınırı",
+      rp_root_cause: "Kök Neden",
+      rp_max_tabs: "En fazla 4 eşzamanlı Rota Çizer sekmesi açılabilir.",
     },
   };
 
@@ -533,6 +679,14 @@
     chartIncidentsRects: [],
     heatmapData: null,
     cmdSelectedIdx: 0,
+    savedTargets: [],
+    recentTargets: [],
+    monitoredTargets: [],
+    rdapCache: {},
+    rpTabs: [],
+    rpActiveTabId: null,
+    rpNextTabSeq: 1,
+    rpHoverPoint: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -809,6 +963,13 @@
       renderQuickTargets();
       drawDiagPingChart();
     }
+    if (viewName === "routeplot") {
+      ensureRpDefaultTab();
+      renderRpQuickTargets();
+      renderRpTabsBar();
+      renderRpActiveTab();
+      drawRpTimeline();
+    }
     if (viewName === "apps") {
       drawBandwidthChart("bandwidth-chart", null);
       refreshApps();
@@ -1004,13 +1165,56 @@
     }
   }
 
-  function renderQuickTargets() {
-    const wrap = $("diag-quick-targets");
+  function getSavedTargetByAddress(addr) {
+    const norm = String(addr || "").trim().toLowerCase();
+    if (!norm) return null;
+    return (state.savedTargets || []).find((x) => String(x.address || "").toLowerCase() === norm) || null;
+  }
+
+  function formatTargetDisplay(addr) {
+    const saved = getSavedTargetByAddress(addr);
+    return saved && saved.label ? saved.label : addr;
+  }
+
+  function updateSavedTargetsDatalist() {
+    const dl = $("saved-targets-datalist");
+    if (!dl) return;
+    dl.replaceChildren();
+    const seen = new Set();
+    for (const item of state.savedTargets || []) {
+      const addr = String(item.address || "").trim();
+      if (!addr || seen.has(addr)) continue;
+      seen.add(addr);
+      const opt = document.createElement("option");
+      opt.value = addr;
+      if (item.label) opt.label = `${item.label} (${item.category || "general"})`;
+      dl.appendChild(opt);
+    }
+    for (const rec of state.recentTargets || []) {
+      const addr = String(rec.address || "").trim();
+      if (!addr || seen.has(addr)) continue;
+      seen.add(addr);
+      const opt = document.createElement("option");
+      opt.value = addr;
+      dl.appendChild(opt);
+    }
+  }
+
+  function renderQuickChipsInto(wrap, inputEl, onPick) {
     if (!wrap) return;
     const targets = [];
     if (state.detectedGateway) targets.push({ label: `GW (${state.detectedGateway})`, val: state.detectedGateway });
+    for (const saved of state.savedTargets || []) {
+      if (saved.pinned && saved.address && !targets.some((x) => x.val === saved.address)) {
+        const lbl = saved.label ? `★ ${saved.label}` : `★ ${saved.address}`;
+        targets.push({ label: lbl, val: saved.address });
+      }
+    }
     for (const pub of state.config?.public_targets || ["1.1.1.1", "8.8.8.8"]) {
-      if (!targets.some((x) => x.val === pub)) targets.push({ label: pub, val: pub });
+      if (!targets.some((x) => x.val === pub)) {
+        const saved = getSavedTargetByAddress(pub);
+        targets.push({ label: saved && saved.label ? saved.label : pub, val: pub });
+      }
     }
     for (const extra of ["1.1.1.1", "8.8.8.8"]) {
       if (!targets.some((x) => x.val === extra)) targets.push({ label: extra, val: extra });
@@ -1023,10 +1227,25 @@
       btn.className = "chip mono";
       btn.textContent = item.label;
       btn.addEventListener("click", () => {
-        $("diag-target").value = item.val;
+        if (inputEl) inputEl.value = item.val;
+        if (onPick) onPick(item.val);
       });
       wrap.appendChild(btn);
     }
+  }
+
+  function renderQuickTargets() {
+    renderQuickChipsInto($("diag-quick-targets"), $("diag-target"));
+  }
+
+  function renderRpQuickTargets() {
+    renderQuickChipsInto($("rp-quick-targets"), $("rp-target"), (val) => {
+      const tab = getActiveRpTab();
+      if (tab && tab.status === "idle") {
+        tab.target = val;
+        renderRpTabsBar();
+      }
+    });
   }
 
   function createLogRowElement(entry) {
@@ -3032,6 +3251,1369 @@
     }
   }
 
+  /* ---------- Saved Targets Book (IP Defteri) ---------- */
+  async function refreshSavedTargets() {
+    try {
+      const res = await apiJson("/api/targets");
+      state.savedTargets = res.saved || [];
+      state.recentTargets = res.recent || [];
+      state.monitoredTargets = res.monitored || [];
+      if (res.gateway) state.detectedGateway = res.gateway;
+      updateSavedTargetsDatalist();
+      renderQuickTargets();
+      renderRpQuickTargets();
+      renderRpTabsBar();
+      const dlg = $("saved-targets-dialog");
+      if (dlg && dlg.open) renderSavedTargetsDialog();
+    } catch (_) {
+      // Ignore transient errors
+    }
+  }
+
+  function resetSavedTargetForm(prefillAddr = "", prefillLabel = "") {
+    $("st-edit-id").value = "";
+    $("st-form-address").value = prefillAddr || "";
+    $("st-form-label").value = prefillLabel || "";
+    $("st-form-category").value = "general";
+    $("st-form-notes").value = "";
+    $("st-form-pinned").checked = false;
+    $("st-form-cancel").hidden = true;
+    $("st-form-save").textContent = t("st_btn_save");
+  }
+
+  function populateSavedTargetFormForEdit(item) {
+    $("st-edit-id").value = String(item.id);
+    $("st-form-address").value = item.address || "";
+    $("st-form-label").value = item.label || "";
+    $("st-form-category").value = item.category || "general";
+    $("st-form-notes").value = item.notes || "";
+    $("st-form-pinned").checked = Boolean(item.pinned);
+    $("st-form-cancel").hidden = false;
+    $("st-form-save").textContent = t("st_btn_update");
+    $("st-form-label").focus();
+  }
+
+  function openSavedTargetsDialog(prefillAddr = "", prefillLabel = "") {
+    const dlg = $("saved-targets-dialog");
+    if (!dlg) return;
+    const existing = prefillAddr ? getSavedTargetByAddress(prefillAddr) : null;
+    if (existing) {
+      populateSavedTargetFormForEdit(existing);
+    } else {
+      resetSavedTargetForm(prefillAddr, prefillLabel);
+    }
+    renderSavedTargetsDialog();
+    dlg.showModal();
+    refreshSavedTargets();
+  }
+
+  function launchRoutePlotterTarget(addr, autoTrace = true) {
+    const clean = String(addr || "").trim();
+    if (!clean) return;
+    switchView("routeplot");
+    let tab = getActiveRpTab();
+    if (!tab || (tab.status === "running" || tab.status === "discovering" || tab.status === "paused")) {
+      if (state.rpTabs.length < MAX_RP_TABS) {
+        tab = createRpTab(clean);
+        state.rpTabs.push(tab);
+        state.rpActiveTabId = tab.id;
+      } else if (!tab) {
+        tab = state.rpTabs[0];
+      }
+    }
+    tab.target = clean;
+    $("rp-target").value = clean;
+    renderRpTabsBar();
+    renderRpActiveTab();
+    if (autoTrace) startRpTrace(tab);
+  }
+
+  async function toggleSavedTargetMonitor(item) {
+    try {
+      const res = await apiJson(`/api/targets/${encodeURIComponent(item.id)}/monitor`, { method: "POST" });
+      if (res.public_targets && state.config) {
+        state.config.public_targets = res.public_targets;
+      }
+      state.monitoredTargets = res.public_targets || state.monitoredTargets;
+      renderQuickTargets();
+      renderRpQuickTargets();
+      renderSavedTargetsDialog();
+      showToast(`${item.address}: ${res.monitored ? t("st_monitor_on") : t("st_monitor_off")}`);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderSavedTargetsDialog() {
+    const savedList = $("st-saved-list");
+    const recentList = $("st-recent-list");
+    if (!savedList || !recentList) return;
+
+    const q = ($("st-search-input")?.value || "").trim().toLowerCase();
+    const cat = $("st-category-filter")?.value || "all";
+    const monitoredSet = new Set((state.monitoredTargets || state.config?.public_targets || []).map((x) => String(x).toLowerCase()));
+
+    const filtered = (state.savedTargets || []).filter((item) => {
+      if (cat !== "all" && (item.category || "general") !== cat) return false;
+      if (!q) return true;
+      return (
+        String(item.address || "").toLowerCase().includes(q) ||
+        String(item.label || "").toLowerCase().includes(q) ||
+        String(item.notes || "").toLowerCase().includes(q)
+      );
+    });
+
+    savedList.replaceChildren();
+    if (filtered.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-inline";
+      empty.textContent = t("st_empty_saved");
+      savedList.appendChild(empty);
+    } else {
+      for (const item of filtered) {
+        const card = document.createElement("div");
+        card.className = "st-item";
+
+        const head = document.createElement("div");
+        head.className = "st-item-head";
+
+        const title = document.createElement("div");
+        title.className = "st-item-title";
+        const addrEl = document.createElement("span");
+        addrEl.className = "st-item-addr mono";
+        addrEl.textContent = item.address;
+        title.appendChild(addrEl);
+        if (item.label) {
+          const lblEl = document.createElement("span");
+          lblEl.className = "st-item-label";
+          lblEl.textContent = item.label;
+          title.appendChild(lblEl);
+        }
+        const catBadge = document.createElement("span");
+        catBadge.className = "st-cat-badge";
+        catBadge.textContent = item.category || "general";
+        title.appendChild(catBadge);
+        head.appendChild(title);
+
+        const meta = document.createElement("div");
+        meta.className = "st-item-meta mono";
+        const parts = [];
+        if (item.use_count) parts.push(`${item.use_count}×`);
+        if (item.notes) parts.push(item.notes);
+        meta.textContent = parts.join(" • ");
+
+        const actions = document.createElement("div");
+        actions.className = "st-item-actions";
+
+        const pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = "rp-hop-action-btn";
+        pinBtn.textContent = item.pinned ? `★ ${t("st_unpin")}` : `☆ ${t("st_pin")}`;
+        pinBtn.addEventListener("click", async () => {
+          try {
+            await apiJson(`/api/targets/${encodeURIComponent(item.id)}`, {
+              method: "PUT",
+              body: JSON.stringify({ pinned: !item.pinned }),
+            });
+            await refreshSavedTargets();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+
+        const rpBtn = document.createElement("button");
+        rpBtn.type = "button";
+        rpBtn.className = "rp-hop-action-btn";
+        rpBtn.textContent = "Route Plotter";
+        rpBtn.addEventListener("click", () => {
+          $("saved-targets-dialog").close();
+          launchRoutePlotterTarget(item.address, true);
+        });
+
+        const pingBtn = document.createElement("button");
+        pingBtn.type = "button";
+        pingBtn.className = "rp-hop-action-btn";
+        pingBtn.textContent = t("ping_btn");
+        pingBtn.addEventListener("click", () => {
+          $("saved-targets-dialog").close();
+          launchDiagFromTarget(item.address, "ping");
+        });
+
+        const isMon = monitoredSet.has(String(item.address || "").toLowerCase());
+        const monBtn = document.createElement("button");
+        monBtn.type = "button";
+        monBtn.className = "rp-hop-action-btn";
+        monBtn.textContent = isMon ? `● ${t("st_monitor_on")}` : t("st_monitor_off");
+        monBtn.addEventListener("click", () => toggleSavedTargetMonitor(item));
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "rp-hop-action-btn";
+        editBtn.textContent = t("st_edit");
+        editBtn.addEventListener("click", () => populateSavedTargetFormForEdit(item));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "rp-hop-action-btn";
+        delBtn.textContent = t("st_delete");
+        delBtn.addEventListener("click", async () => {
+          try {
+            await apiJson(`/api/targets/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+            showToast(t("st_deleted_toast"));
+            await refreshSavedTargets();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+
+        actions.append(pinBtn, rpBtn, pingBtn, monBtn, editBtn, delBtn);
+        card.append(head);
+        if (meta.textContent) card.appendChild(meta);
+        card.appendChild(actions);
+        savedList.appendChild(card);
+      }
+    }
+
+    recentList.replaceChildren();
+    const recents = (state.recentTargets || []).filter((item) => {
+      if (!q) return true;
+      return (
+        String(item.address || "").toLowerCase().includes(q) ||
+        String(item.label || "").toLowerCase().includes(q)
+      );
+    });
+    if (recents.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-inline";
+      empty.textContent = t("st_empty_recent");
+      recentList.appendChild(empty);
+    } else {
+      for (const rec of recents) {
+        const card = document.createElement("div");
+        card.className = "st-item";
+
+        const head = document.createElement("div");
+        head.className = "st-item-head";
+        const title = document.createElement("div");
+        title.className = "st-item-title";
+        const addrEl = document.createElement("span");
+        addrEl.className = "st-item-addr mono";
+        addrEl.textContent = rec.address;
+        title.appendChild(addrEl);
+        if (rec.label) {
+          const lblEl = document.createElement("span");
+          lblEl.className = "st-item-label";
+          lblEl.textContent = rec.label;
+          title.appendChild(lblEl);
+        }
+        const meta = document.createElement("span");
+        meta.className = "st-item-meta mono";
+        meta.textContent = `${rec.use_count || 1}×`;
+        head.append(title, meta);
+
+        const actions = document.createElement("div");
+        actions.className = "st-item-actions";
+
+        if (!rec.saved_id && !getSavedTargetByAddress(rec.address)) {
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "rp-hop-action-btn";
+          saveBtn.textContent = `★ ${t("st_save_ip")}`;
+          saveBtn.addEventListener("click", () => resetSavedTargetForm(rec.address, rec.label || ""));
+          actions.appendChild(saveBtn);
+        }
+
+        const rpBtn = document.createElement("button");
+        rpBtn.type = "button";
+        rpBtn.className = "rp-hop-action-btn";
+        rpBtn.textContent = "Route Plotter";
+        rpBtn.addEventListener("click", () => {
+          $("saved-targets-dialog").close();
+          launchRoutePlotterTarget(rec.address, true);
+        });
+
+        const pingBtn = document.createElement("button");
+        pingBtn.type = "button";
+        pingBtn.className = "rp-hop-action-btn";
+        pingBtn.textContent = t("ping_btn");
+        pingBtn.addEventListener("click", () => {
+          $("saved-targets-dialog").close();
+          launchDiagFromTarget(rec.address, "ping");
+        });
+
+        actions.append(rpBtn, pingBtn);
+        card.append(head, actions);
+        recentList.appendChild(card);
+      }
+    }
+  }
+
+  /* ---------- PingPlotter 5 Route Plotter ---------- */
+  const MAX_RP_TABS = 4;
+  const RP_RING_MAX = 3600;
+
+  function createRpTab(target = "1.1.1.1") {
+    const id = `rp-${state.rpNextTabSeq++}`;
+    return {
+      id,
+      target: String(target || "1.1.1.1").trim() || "1.1.1.1",
+      resolvedIp: null,
+      status: "idle", // idle | discovering | running | paused | stopped | error
+      sessionId: null,
+      es: null,
+      intervalSec: 2.5,
+      autoStop: true,
+      resolveDns: true,
+      cycles: 0,
+      hops: [],
+      hopBuffers: {},
+      selectedHop: null,
+      overlayTarget: false,
+      windowSec: 300,
+      annotations: [],
+      routeChanges: [],
+    };
+  }
+
+  function ensureRpDefaultTab() {
+    if (state.rpTabs.length === 0) {
+      const firstPub = (state.config?.public_targets && state.config.public_targets[0]) || "1.1.1.1";
+      const tab = createRpTab(firstPub);
+      state.rpTabs.push(tab);
+      state.rpActiveTabId = tab.id;
+    }
+  }
+
+  function getActiveRpTab() {
+    ensureRpDefaultTab();
+    return state.rpTabs.find((x) => x.id === state.rpActiveTabId) || state.rpTabs[0];
+  }
+
+  function updateRpNavBadge() {
+    const badge = $("nav-badge-routeplot");
+    if (!badge) return;
+    const activeCount = state.rpTabs.filter((tItem) =>
+      tItem.status === "running" || tItem.status === "discovering" || tItem.status === "paused"
+    ).length;
+    badge.textContent = String(activeCount);
+  }
+
+  function getRpDestHop(tab) {
+    if (!tab || !tab.hops || tab.hops.length === 0) return null;
+    if (tab.resolvedIp) {
+      const exact = tab.hops.find((h) => h.ip === tab.resolvedIp);
+      if (exact) return exact;
+    }
+    for (let i = tab.hops.length - 1; i >= 0; i -= 1) {
+      if (tab.hops[i].ip) return tab.hops[i];
+    }
+    return tab.hops[tab.hops.length - 1];
+  }
+
+  function renderRpTabsBar() {
+    const bar = $("rp-tabs-bar");
+    if (!bar) return;
+    ensureRpDefaultTab();
+    bar.replaceChildren();
+
+    for (const tab of state.rpTabs) {
+      const pill = document.createElement("div");
+      pill.className = `rp-tab${tab.id === state.rpActiveTabId ? " is-active" : ""}`;
+      pill.setAttribute("role", "tab");
+      pill.setAttribute("aria-selected", String(tab.id === state.rpActiveTabId));
+      pill.tabIndex = 0;
+
+      const dot = document.createElement("span");
+      dot.className = `rp-tab-dot${
+        tab.status === "running" || tab.status === "discovering"
+          ? " is-running"
+          : tab.status === "paused"
+          ? " is-paused"
+          : tab.status === "error"
+          ? " is-error"
+          : ""
+      }`;
+
+      const lbl = document.createElement("span");
+      lbl.textContent = formatTargetDisplay(tab.target);
+
+      const metrics = document.createElement("span");
+      metrics.className = "rp-tab-metrics mono";
+      const dest = getRpDestHop(tab);
+      if (dest && (tab.cycles > 0 || dest.cur_rtt_ms !== undefined)) {
+        const curVal = dest.cur_rtt_ms ?? dest.last_rtt_ms;
+        const curTxt = curVal !== null && curVal !== undefined ? `${Number(curVal).toFixed(1)}ms` : "*";
+        const plTxt = dest.loss_pct !== undefined && dest.loss_pct !== null ? `${Number(dest.loss_pct).toFixed(0)}%` : "0%";
+        metrics.textContent = `${curTxt} • ${plTxt}`;
+      }
+
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "rp-tab-close";
+      closeBtn.setAttribute("aria-label", "Close tab");
+      closeBtn.textContent = "×";
+      closeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeRpTab(tab.id);
+      });
+
+      pill.append(dot, lbl, metrics, closeBtn);
+      pill.addEventListener("click", () => selectRpTab(tab.id));
+      pill.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectRpTab(tab.id);
+        }
+      });
+      bar.appendChild(pill);
+    }
+
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.id = "rp-add-tab-btn";
+    addBtn.className = "rp-tab-add";
+    addBtn.textContent = "+";
+    addBtn.title = "New Route Plotter tab";
+    addBtn.disabled = state.rpTabs.length >= MAX_RP_TABS;
+    addBtn.addEventListener("click", () => {
+      if (state.rpTabs.length >= MAX_RP_TABS) {
+        showToast(t("rp_max_tabs"), "warn");
+        return;
+      }
+      const next = createRpTab("1.1.1.1");
+      state.rpTabs.push(next);
+      selectRpTab(next.id);
+    });
+    bar.appendChild(addBtn);
+    updateRpNavBadge();
+  }
+
+  function selectRpTab(tabId) {
+    state.rpActiveTabId = tabId;
+    renderRpTabsBar();
+    renderRpActiveTab();
+    drawRpTimeline();
+  }
+
+  async function closeRpTab(tabId) {
+    const idx = state.rpTabs.findIndex((x) => x.id === tabId);
+    if (idx < 0) return;
+    const tab = state.rpTabs[idx];
+    await stopRpTab(tab);
+    state.rpTabs.splice(idx, 1);
+    if (state.rpTabs.length === 0) {
+      ensureRpDefaultTab();
+    } else if (state.rpActiveTabId === tabId) {
+      state.rpActiveTabId = state.rpTabs[Math.max(0, idx - 1)].id;
+    }
+    renderRpTabsBar();
+    renderRpActiveTab();
+    drawRpTimeline();
+  }
+
+  function syncRpControlsFromTab(tab) {
+    if (!tab) return;
+    $("rp-target").value = tab.target;
+    $("rp-interval").value = String(tab.intervalSec);
+    $("rp-autostop").checked = Boolean(tab.autoStop);
+    $("rp-rdns").checked = Boolean(tab.resolveDns);
+    $("rp-overlay-target").checked = Boolean(tab.overlayTarget);
+
+    for (const btn of document.querySelectorAll("[data-rp-window]")) {
+      btn.classList.toggle("is-active", Number(btn.dataset.rpWindow) === tab.windowSec);
+    }
+
+    const isStreaming = tab.status === "running" || tab.status === "discovering";
+    const isPaused = tab.status === "paused";
+    $("btn-rp-trace").hidden = isStreaming || isPaused;
+    $("btn-rp-pause").hidden = !isStreaming;
+    $("btn-rp-resume").hidden = !isPaused;
+    $("btn-rp-stop").hidden = !(isStreaming || isPaused);
+    $("btn-rp-export-csv").disabled = !tab.sessionId;
+  }
+
+  function pushRpSample(tab, hopNum, tsIso, rtt) {
+    if (!tab.hopBuffers[hopNum]) tab.hopBuffers[hopNum] = [];
+    const buf = tab.hopBuffers[hopNum];
+    buf.push({ ts: new Date(tsIso).getTime(), tsIso, rtt });
+    if (buf.length > RP_RING_MAX) {
+      buf.splice(0, buf.length - RP_RING_MAX);
+    }
+  }
+
+  function startRpTrace(tabObj = null) {
+    const tab = tabObj || getActiveRpTab();
+    const targetInput = ($("rp-target")?.value || tab.target || "").trim();
+    if (!targetInput) {
+      showToast("Target IP / host required.", "warn");
+      return;
+    }
+    if (tab.id === state.rpActiveTabId) {
+      tab.target = targetInput;
+      tab.intervalSec = Number($("rp-interval").value || 2.5);
+      tab.autoStop = $("rp-autostop").checked;
+      tab.resolveDns = $("rp-rdns").checked;
+    }
+
+    if (tab.es) {
+      tab.es.close();
+      tab.es = null;
+    }
+
+    tab.status = "discovering";
+    tab.sessionId = null;
+    tab.resolvedIp = null;
+    tab.cycles = 0;
+    tab.hops = [];
+    tab.hopBuffers = {};
+    tab.selectedHop = null;
+    tab.annotations = [];
+    tab.routeChanges = [];
+
+    const stopAfter = tab.autoStop ? 5 : 0;
+    const url = `/api/diagnostics/routeplot?target=${encodeURIComponent(tab.target)}&interval=${encodeURIComponent(tab.intervalSec)}&max_hops=0&stop_after_timeouts=${stopAfter}&resolve=${tab.resolveDns ? "true" : "false"}`;
+
+    const es = new EventSource(url);
+    tab.es = es;
+
+    const refreshIfActive = () => {
+      renderRpTabsBar();
+      if (tab.id === state.rpActiveTabId) {
+        renderRpActiveTab();
+        drawRpTimeline();
+      }
+    };
+
+    es.addEventListener("start", (e) => {
+      const d = JSON.parse(e.data);
+      tab.sessionId = d.session_id || tab.sessionId;
+      tab.resolvedIp = d.resolved_ip || tab.resolvedIp;
+      tab.status = "discovering";
+      refreshIfActive();
+    });
+
+    es.addEventListener("discovering", (e) => {
+      const d = JSON.parse(e.data);
+      if (d.session_id) tab.sessionId = d.session_id;
+      tab.status = "discovering";
+      refreshIfActive();
+    });
+
+    es.addEventListener("route_ready", (e) => {
+      const d = JSON.parse(e.data);
+      if (d.session_id) tab.sessionId = d.session_id;
+      if (d.resolved_ip) tab.resolvedIp = d.resolved_ip;
+      tab.hops = d.hops || tab.hops;
+      tab.status = "running";
+      if (!tab.selectedHop && tab.hops.length > 0) {
+        const dest = getRpDestHop(tab);
+        tab.selectedHop = dest ? dest.hop : tab.hops[0].hop;
+      }
+      refreshIfActive();
+    });
+
+    es.addEventListener("sample", (e) => {
+      const d = JSON.parse(e.data);
+      tab.status = "running";
+      if (d.cycle !== undefined) tab.cycles = d.cycle;
+      if (d.resolved_ip) tab.resolvedIp = d.resolved_ip;
+      if (Array.isArray(d.hops)) tab.hops = d.hops;
+
+      const tsIso = d.timestamp_utc || new Date().toISOString();
+      const sampleRtts = d.sample_rtts || {};
+      for (const h of tab.hops) {
+        let rtt = null;
+        if (Object.prototype.hasOwnProperty.call(sampleRtts, h.hop)) {
+          rtt = sampleRtts[h.hop];
+        } else if (Object.prototype.hasOwnProperty.call(sampleRtts, String(h.hop))) {
+          rtt = sampleRtts[String(h.hop)];
+        } else if (h.cur_rtt_ms !== undefined) {
+          rtt = h.cur_rtt_ms;
+        } else if (h.last_rtt_ms !== undefined) {
+          rtt = h.last_rtt_ms;
+        }
+        pushRpSample(tab, h.hop, tsIso, rtt === undefined ? null : rtt);
+      }
+
+      if (!tab.selectedHop && tab.hops.length > 0) {
+        const dest = getRpDestHop(tab);
+        tab.selectedHop = dest ? dest.hop : tab.hops[0].hop;
+      }
+      refreshIfActive();
+    });
+
+    es.addEventListener("route_change", (e) => {
+      const d = JSON.parse(e.data);
+      tab.routeChanges.push({
+        ts: new Date(d.timestamp_utc || Date.now()).getTime(),
+        tsIso: d.timestamp_utc || new Date().toISOString(),
+        message: d.message || `Route changed (hop ${d.hop ?? "?"})`,
+      });
+      refreshIfActive();
+    });
+
+    es.addEventListener("annotation", (e) => {
+      const d = JSON.parse(e.data);
+      const ann = d.annotation || d;
+      if (ann && ann.text) {
+        const tsIso = ann.timestamp_utc || new Date().toISOString();
+        const exists = tab.annotations.some((a) => a.tsIso === tsIso && a.text === ann.text);
+        if (!exists) {
+          tab.annotations.push({
+            ts: new Date(tsIso).getTime(),
+            tsIso,
+            hop: ann.hop ?? null,
+            text: ann.text,
+          });
+        }
+        refreshIfActive();
+      }
+    });
+
+    es.addEventListener("status", (e) => {
+      const d = JSON.parse(e.data);
+      if (d.state) tab.status = d.state;
+      else if (d.paused === true) tab.status = "paused";
+      else if (d.paused === false && tab.status === "paused") tab.status = "running";
+      refreshIfActive();
+    });
+
+    es.addEventListener("done", () => {
+      if (tab.es) {
+        tab.es.close();
+        tab.es = null;
+      }
+      tab.status = "stopped";
+      refreshIfActive();
+    });
+
+    es.onerror = () => {
+      if (tab.es) {
+        tab.es.close();
+        tab.es = null;
+      }
+      if (tab.cycles === 0 && tab.hops.length === 0) {
+        tab.status = "error";
+        showToast("Route Plotter stream error. Check target or max active sessions (4).", "error");
+      } else {
+        tab.status = "stopped";
+      }
+      refreshIfActive();
+    };
+
+    refreshIfActive();
+    refreshSavedTargets();
+  }
+
+  async function controlRpTab(tab, action, extra = {}) {
+    if (!tab || !tab.sessionId) return;
+    try {
+      await apiJson(`/api/diagnostics/routeplot/${encodeURIComponent(tab.sessionId)}/control`, {
+        method: "POST",
+        body: JSON.stringify({ action, ...extra }),
+      });
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function stopRpTab(tab) {
+    if (!tab) return;
+    if (tab.sessionId && (tab.status === "running" || tab.status === "discovering" || tab.status === "paused")) {
+      await controlRpTab(tab, "stop");
+    }
+    if (tab.es) {
+      tab.es.close();
+      tab.es = null;
+    }
+    tab.status = "stopped";
+    renderRpTabsBar();
+    if (tab.id === state.rpActiveTabId) renderRpActiveTab();
+  }
+
+  function computeRpScaleMax(hops) {
+    let peak = 20;
+    for (const h of hops || []) {
+      for (const v of [h.max_rtt_ms, h.worst_rtt_ms, h.cur_rtt_ms, h.last_rtt_ms, h.avg_rtt_ms]) {
+        if (typeof v === "number" && Number.isFinite(v) && v > peak) peak = v;
+      }
+    }
+    const steps = [20, 50, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000];
+    for (const s of steps) {
+      if (peak <= s) return s;
+    }
+    return Math.ceil(peak / 500) * 500;
+  }
+
+  function renderRpKpis(tab) {
+    const stateMap = {
+      idle: t("rp_state_idle"),
+      discovering: t("rp_state_discovering"),
+      running: t("rp_state_running"),
+      paused: t("rp_state_paused"),
+      stopped: t("rp_state_stopped"),
+      error: t("rp_state_error"),
+    };
+    $("rp-kpi-state").textContent = stateMap[tab.status] || tab.status;
+    $("rp-kpi-resolved").textContent = `IP: ${tab.resolvedIp || "—"}`;
+    $("rp-kpi-hops").textContent = `Hops: ${(tab.hops || []).length}`;
+    $("rp-kpi-cycles").textContent = `Cycles: ${tab.cycles || 0}`;
+
+    const dest = getRpDestHop(tab);
+    const curVal = dest ? (dest.cur_rtt_ms ?? dest.last_rtt_ms) : null;
+    const avgVal = dest ? dest.avg_rtt_ms : null;
+    const lossVal = dest ? dest.loss_pct : null;
+    $("rp-kpi-cur").textContent = `Cur: ${curVal !== null && curVal !== undefined ? `${Number(curVal).toFixed(1)} ms` : "—"}`;
+    $("rp-kpi-avg").textContent = `Avg: ${avgVal !== null && avgVal !== undefined ? `${Number(avgVal).toFixed(1)} ms` : "—"}`;
+    $("rp-kpi-loss").textContent = `Loss: ${lossVal !== null && lossVal !== undefined ? `${Number(lossVal).toFixed(1)}%` : "—"}`;
+
+    const rcChip = $("rp-kpi-rootcause");
+    rcChip.className = "sla-chip rp-rootcause-chip";
+    const rootHop = (tab.hops || []).find((h) => h.is_root_cause);
+    const hasRateLimit = (tab.hops || []).some((h) => h.loss_kind === "icmp_ratelimit");
+    if (rootHop) {
+      rcChip.classList.add("is-alert");
+      rcChip.textContent = `${t("rp_root_cause")}: Hop ${rootHop.hop} (${Number(rootHop.loss_pct || 0).toFixed(1)}%)`;
+    } else if (hasRateLimit) {
+      rcChip.classList.add("is-ratelimit");
+      rcChip.textContent = t("rp_ratelimit_only");
+    } else {
+      rcChip.classList.add("is-ok");
+      rcChip.textContent = t("rp_healthy");
+    }
+  }
+
+  async function fetchHopRdap(ip, tabId) {
+    if (!ip) return;
+    if (!state.rdapCache[ip]) {
+      try {
+        const res = await apiJson(`/api/diagnostics/rdap?ip=${encodeURIComponent(ip)}`);
+        state.rdapCache[ip] = res;
+      } catch (err) {
+        state.rdapCache[ip] = { error: err.message };
+      }
+    }
+    if (tabId === state.rpActiveTabId) {
+      renderRpHopTable(getActiveRpTab());
+    }
+  }
+
+  function renderRpHopTable(tab) {
+    const tbody = $("rp-hop-body");
+    if (!tbody) return;
+    const hops = tab.hops || [];
+    const scaleMax = computeRpScaleMax(hops);
+
+    $("rp-scale-label").textContent = `Scale: 0 – ${scaleMax} ms`;
+    const scaleHdr = $("rp-scale-header");
+    if (scaleHdr) {
+      const spans = scaleHdr.querySelectorAll("span");
+      if (spans.length === 5) {
+        spans[0].textContent = "0";
+        spans[1].textContent = String(Math.round(scaleMax * 0.25));
+        spans[2].textContent = String(Math.round(scaleMax * 0.5));
+        spans[3].textContent = String(Math.round(scaleMax * 0.75));
+        spans[4].textContent = `${scaleMax}ms`;
+      }
+    }
+
+    tbody.replaceChildren();
+    if (hops.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 10;
+      td.className = "empty-cell";
+      td.textContent = tab.status === "discovering" ? t("rp_state_discovering") : t("rp_empty");
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const h of hops) {
+      const tr = document.createElement("tr");
+      if (tab.selectedHop === h.hop) tr.classList.add("rp-row-selected");
+      if (h.is_root_cause) tr.classList.add("rp-row-rootcause");
+      tr.addEventListener("click", () => {
+        tab.selectedHop = h.hop;
+        renderRpHopTable(tab);
+        updateRpTimelineHopLabel(tab);
+        drawRpTimeline();
+      });
+
+      const thHop = document.createElement("th");
+      thHop.scope = "row";
+      thHop.className = "num mono";
+      thHop.textContent = String(h.hop);
+
+      const tdCnt = document.createElement("td");
+      tdCnt.className = "num mono";
+      tdCnt.textContent = String(h.sent ?? h.cnt ?? tab.cycles ?? 0);
+
+      const tdPl = document.createElement("td");
+      tdPl.className = "num mono";
+      const lossPct = h.loss_pct !== null && h.loss_pct !== undefined ? Number(h.loss_pct) : 0;
+      const plSpan = document.createElement("span");
+      plSpan.textContent = `${lossPct.toFixed(1)}%`;
+      tdPl.appendChild(plSpan);
+      if (h.loss_kind === "icmp_ratelimit") {
+        const b = document.createElement("span");
+        b.className = "rp-loss-badge rp-loss-ratelimit";
+        b.title = "ICMP rate-limiting (downstream loss is low)";
+        b.textContent = "RL";
+        tdPl.appendChild(b);
+      } else if (h.loss_kind === "real_loss") {
+        const b = document.createElement("span");
+        b.className = "rp-loss-badge rp-loss-real";
+        b.title = h.is_root_cause ? "Root cause of downstream packet loss" : "Real packet loss";
+        b.textContent = h.is_root_cause ? "ROOT" : "LOSS";
+        tdPl.appendChild(b);
+      }
+
+      const tdHost = document.createElement("td");
+      const hostCell = document.createElement("div");
+      hostCell.className = "rp-host-cell";
+      const hostMain = document.createElement("div");
+      hostMain.className = "rp-host-main";
+
+      const zone = (h.zone || (h.ip ? "wan" : "timeout")).toLowerCase();
+      const zoneBadge = document.createElement("span");
+      zoneBadge.className = `rp-zone-badge rp-zone-${zone}`;
+      zoneBadge.textContent = zone.toUpperCase();
+      hostMain.appendChild(zoneBadge);
+
+      const hostText = document.createElement("span");
+      hostText.className = "mono";
+      if (h.ip) {
+        hostText.textContent = h.hostname && h.hostname !== h.ip ? `${h.hostname} (${h.ip})` : h.ip;
+      } else {
+        hostText.textContent = "* (Request timed out)";
+      }
+      hostMain.appendChild(hostText);
+      hostCell.appendChild(hostMain);
+
+      if (h.ip && state.rdapCache[h.ip]) {
+        const rd = state.rdapCache[h.ip];
+        const rdEl = document.createElement("div");
+        rdEl.className = "rp-hop-rdap mono";
+        if (rd.error) {
+          rdEl.textContent = `ASN: ${rd.error}`;
+        } else {
+          const bits = [rd.asn, rd.org || rd.name, rd.country, rd.cidr].filter(Boolean);
+          rdEl.textContent = bits.join(" • ") || rd.source || "Local";
+        }
+        hostCell.appendChild(rdEl);
+      }
+
+      if (h.ip) {
+        const actRow = document.createElement("div");
+        actRow.className = "rp-hop-actions";
+
+        const makeAct = (label, fn) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "rp-hop-action-btn";
+          btn.textContent = label;
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            fn();
+          });
+          return btn;
+        };
+
+        actRow.append(
+          makeAct("★", () => openSavedTargetsDialog(h.ip, h.hostname || "")),
+          makeAct("Ping", () => launchDiagFromTarget(h.ip, "ping")),
+          makeAct("Monitor", async () => {
+            try {
+              const saved = await apiJson("/api/targets", {
+                method: "POST",
+                body: JSON.stringify({ address: h.ip, label: h.hostname || "" }),
+              });
+              if (saved.target?.id) {
+                await toggleSavedTargetMonitor(saved.target);
+                await refreshSavedTargets();
+              }
+            } catch (err) {
+              showToast(err.message, "error");
+            }
+          }),
+          makeAct("Copy", async () => {
+            try {
+              await navigator.clipboard.writeText(h.ip);
+              showToast(`Copied ${h.ip}`);
+            } catch (_) {
+              showToast(h.ip);
+            }
+          }),
+          makeAct("ASN?", () => fetchHopRdap(h.ip, tab.id))
+        );
+        hostCell.appendChild(actRow);
+      }
+      tdHost.appendChild(hostCell);
+
+      const curVal = h.cur_rtt_ms ?? h.last_rtt_ms;
+      const minVal = h.min_rtt_ms ?? h.best_rtt_ms;
+      const maxVal = h.max_rtt_ms ?? h.worst_rtt_ms;
+
+      const makeMsCell = (val) => {
+        const td = document.createElement("td");
+        td.className = "num mono";
+        td.textContent = val !== null && val !== undefined ? Number(val).toFixed(1) : "—";
+        return td;
+      };
+
+      const tdBar = document.createElement("td");
+      tdBar.className = "rp-bar-col";
+      const barWrap = document.createElement("div");
+      barWrap.className = "rp-inline-bar-wrap";
+      const grid = document.createElement("div");
+      grid.className = "rp-inline-bar-grid";
+      barWrap.appendChild(grid);
+
+      const pct = (v) => Math.max(0, Math.min(100, (Number(v) / scaleMax) * 100));
+      if (minVal !== null && minVal !== undefined && maxVal !== null && maxVal !== undefined) {
+        const left = pct(minVal);
+        const right = pct(maxVal);
+        const rangeEl = document.createElement("div");
+        rangeEl.className = "rp-inline-bar-range";
+        rangeEl.style.left = `${left}%`;
+        rangeEl.style.width = `${Math.max(1.5, right - left)}%`;
+        barWrap.appendChild(rangeEl);
+      }
+      if (h.avg_rtt_ms !== null && h.avg_rtt_ms !== undefined) {
+        const avgEl = document.createElement("div");
+        avgEl.className = "rp-inline-bar-avg";
+        avgEl.style.left = `${pct(h.avg_rtt_ms)}%`;
+        barWrap.appendChild(avgEl);
+      }
+      if (curVal !== null && curVal !== undefined) {
+        const curEl = document.createElement("div");
+        curEl.className = "rp-inline-bar-cur";
+        curEl.style.left = `${pct(curVal)}%`;
+        barWrap.appendChild(curEl);
+      }
+      tdBar.appendChild(barWrap);
+
+      tr.append(
+        thHop,
+        tdCnt,
+        tdPl,
+        tdHost,
+        makeMsCell(curVal),
+        makeMsCell(h.avg_rtt_ms),
+        makeMsCell(minVal),
+        makeMsCell(maxVal),
+        makeMsCell(h.jitter_ms),
+        tdBar
+      );
+      tbody.appendChild(tr);
+    }
+  }
+
+  function updateRpTimelineHopLabel(tab) {
+    const lbl = $("rp-timeline-hop-label");
+    if (!lbl) return;
+    if (!tab || !tab.selectedHop) {
+      lbl.textContent = "—";
+      return;
+    }
+    const hop = (tab.hops || []).find((h) => h.hop === tab.selectedHop);
+    if (!hop) {
+      lbl.textContent = `Hop ${tab.selectedHop}`;
+      return;
+    }
+    lbl.textContent = hop.ip ? `Hop ${hop.hop} • ${hop.hostname && hop.hostname !== hop.ip ? `${hop.hostname} (${hop.ip})` : hop.ip}` : `Hop ${hop.hop} • *`;
+  }
+
+  function renderRpActiveTab() {
+    const tab = getActiveRpTab();
+    if (!tab) return;
+    syncRpControlsFromTab(tab);
+    renderRpKpis(tab);
+    renderRpHopTable(tab);
+    updateRpTimelineHopLabel(tab);
+  }
+
+  function getRpVisibleSamples(tab, hopNum) {
+    const buf = (tab.hopBuffers && tab.hopBuffers[hopNum]) || [];
+    if (buf.length === 0) return [];
+    if (!tab.windowSec || tab.windowSec <= 0) return buf;
+    const cutoff = Date.now() - tab.windowSec * 1000;
+    return buf.filter((s) => s.ts >= cutoff);
+  }
+
+  function drawRpTimeline(targetCanvas = null, targetTab = null, customSize = null) {
+    const canvas = targetCanvas || $("rp-timeline-canvas");
+    const tab = targetTab || getActiveRpTab();
+    if (!canvas || !tab) return;
+
+    const { ctx, w, h } = customSize
+      ? { ctx: canvas.getContext("2d"), w: customSize.w, h: customSize.h }
+      : setupCanvasSize(canvas);
+    if (!customSize) ctx.clearRect(0, 0, w, h);
+
+    const hopNum = tab.selectedHop || (getRpDestHop(tab)?.hop ?? null);
+    const samples = hopNum ? getRpVisibleSamples(tab, hopNum) : [];
+
+    const pad = { left: 50, right: 16, top: 18, bottom: 26 };
+    const cw = Math.max(20, w - pad.left - pad.right);
+    const ch = Math.max(20, h - pad.top - pad.bottom);
+
+    if (samples.length === 0) {
+      ctx.fillStyle = "#94A3B8";
+      ctx.font = "12px 'Fira Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Waiting for Route Plotter samples...", w / 2, h / 2);
+      canvas._rpMeta = null;
+      return;
+    }
+
+    const destHop = getRpDestHop(tab);
+    const showOverlay = tab.overlayTarget && destHop && destHop.hop !== hopNum;
+    const overlaySamples = showOverlay ? getRpVisibleSamples(tab, destHop.hop) : [];
+
+    let maxRtt = 20;
+    for (const s of samples) {
+      if (s.rtt !== null && s.rtt > maxRtt) maxRtt = s.rtt;
+    }
+    for (const s of overlaySamples) {
+      if (s.rtt !== null && s.rtt > maxRtt) maxRtt = s.rtt;
+    }
+    maxRtt = Math.ceil((maxRtt * 1.15) / 10) * 10;
+
+    const minTs = samples[0].ts;
+    const maxTs = Math.max(minTs + 1000, samples[samples.length - 1].ts);
+    const xForTs = (ts) => pad.left + ((ts - minTs) / (maxTs - minTs)) * cw;
+    const yForRtt = (rtt) => pad.top + ch - (Math.min(maxRtt, Math.max(0, rtt)) / maxRtt) * ch;
+
+    // Horizontal grid & Y labels
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "#94A3B8";
+    ctx.font = "10px 'Fira Code', monospace";
+    ctx.textAlign = "right";
+    for (let i = 0; i <= 4; i += 1) {
+      const val = (maxRtt * i) / 4;
+      const y = pad.top + ch - (ch * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(pad.left + cw, y);
+      ctx.stroke();
+      ctx.fillText(`${Math.round(val)}ms`, pad.left - 6, y + 3);
+    }
+
+    // X-axis time labels
+    ctx.textAlign = "center";
+    for (let i = 0; i <= 4; i += 1) {
+      const ts = minTs + ((maxTs - minTs) * i) / 4;
+      const x = pad.left + (cw * i) / 4;
+      ctx.fillText(formatTimeShort(new Date(ts).toISOString()), x, h - 8);
+    }
+
+    // Packet loss full-height red bars
+    const barW = Math.max(2, Math.min(8, cw / Math.max(10, samples.length)));
+    ctx.fillStyle = "rgba(239, 68, 68, 0.48)";
+    for (const s of samples) {
+      if (s.rtt === null) {
+        const x = xForTs(s.ts);
+        ctx.fillRect(x - barW / 2, pad.top, barW, ch);
+      }
+    }
+
+    // Focused hop RTT area fill & line
+    ctx.strokeStyle = "#38BDF8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    let firstX = null;
+    let lastX = null;
+    for (const s of samples) {
+      if (s.rtt === null) {
+        started = false;
+        continue;
+      }
+      const x = xForTs(s.ts);
+      const y = yForRtt(s.rtt);
+      if (firstX === null) firstX = x;
+      lastX = x;
+      if (!started) {
+        ctx.moveTo(x, y);
+        started = true;
+      } else {
+        ctx.lineTo(x, y);
+      }
+    }
+    ctx.stroke();
+
+    if (firstX !== null && lastX !== null) {
+      ctx.save();
+      ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+      ctx.beginPath();
+      let segStart = null;
+      let prevX = null;
+      for (const s of samples) {
+        if (s.rtt === null) {
+          if (segStart !== null && prevX !== null) {
+            ctx.lineTo(prevX, pad.top + ch);
+            ctx.lineTo(segStart, pad.top + ch);
+            ctx.closePath();
+          }
+          segStart = null;
+          continue;
+        }
+        const x = xForTs(s.ts);
+        const y = yForRtt(s.rtt);
+        if (segStart === null) {
+          segStart = x;
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+        prevX = x;
+      }
+      if (segStart !== null && prevX !== null) {
+        ctx.lineTo(prevX, pad.top + ch);
+        ctx.lineTo(segStart, pad.top + ch);
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Overlay Target dashed line
+    if (showOverlay && overlaySamples.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = "#F59E0B";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      let oStarted = false;
+      for (const s of overlaySamples) {
+        if (s.rtt === null) {
+          oStarted = false;
+          continue;
+        }
+        const x = xForTs(s.ts);
+        const y = yForRtt(s.rtt);
+        if (!oStarted) {
+          ctx.moveTo(x, y);
+          oStarted = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Route change purple dashed vertical lines
+    for (const rc of tab.routeChanges || []) {
+      if (rc.ts < minTs || rc.ts > maxTs) continue;
+      const x = xForTs(rc.ts);
+      ctx.save();
+      ctx.strokeStyle = "#A855F7";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x, pad.top);
+      ctx.lineTo(x, pad.top + ch);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Annotation flag markers
+    for (const ann of tab.annotations || []) {
+      if (ann.ts < minTs || ann.ts > maxTs) continue;
+      const x = xForTs(ann.ts);
+      ctx.save();
+      ctx.strokeStyle = "#F59E0B";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, pad.top);
+      ctx.lineTo(x, pad.top + ch);
+      ctx.stroke();
+
+      ctx.fillStyle = "#F59E0B";
+      ctx.beginPath();
+      ctx.moveTo(x, pad.top);
+      ctx.lineTo(x + 10, pad.top + 5);
+      ctx.lineTo(x, pad.top + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (!customSize) {
+      canvas._rpMeta = { pad, cw, ch, minTs, maxTs, samples };
+    }
+  }
+
+  function openRpNoteDialog(timestampUtc = null) {
+    const tab = getActiveRpTab();
+    const dlg = $("rp-note-dialog");
+    if (!dlg || !tab) return;
+    $("rp-note-ts").value = timestampUtc || new Date().toISOString();
+    $("rp-note-text").value = "";
+
+    const hopSel = $("rp-note-hop");
+    hopSel.replaceChildren();
+    const allOpt = document.createElement("option");
+    allOpt.value = "";
+    allOpt.textContent = t("rp_note_all_hops");
+    hopSel.appendChild(allOpt);
+    for (const h of tab.hops || []) {
+      const opt = document.createElement("option");
+      opt.value = String(h.hop);
+      opt.textContent = `Hop ${h.hop}${h.ip ? ` (${h.ip})` : ""}`;
+      if (tab.selectedHop === h.hop) opt.selected = true;
+      hopSel.appendChild(opt);
+    }
+    dlg.showModal();
+    requestAnimationFrame(() => $("rp-note-text").focus());
+  }
+
+  function exportRpCsv(tab) {
+    if (!tab || !tab.sessionId) {
+      showToast("Start a Route Plotter trace first.", "warn");
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = `/api/diagnostics/routeplot/${encodeURIComponent(tab.sessionId)}/export?format=csv`;
+    a.download = `routeplot-${tab.target.replace(/[^a-zA-Z0-9._-]/g, "_")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function exportRpPng(tab) {
+    if (!tab) return;
+    const hops = tab.hops || [];
+    const rowH = 26;
+    const tableH = Math.max(1, hops.length) * rowH + 34;
+    const timelineH = 220;
+    const annCount = (tab.annotations || []).length;
+    const annH = annCount > 0 ? 32 + annCount * 18 : 0;
+    const W = 1140;
+    const H = 86 + tableH + timelineH + annH + 24;
+
+    const out = document.createElement("canvas");
+    out.width = W;
+    out.height = H;
+    const ctx = out.getContext("2d");
+
+    // #0F172A OLED background
+    ctx.fillStyle = "#0F172A";
+    ctx.fillRect(0, 0, W, H);
+
+    // Header
+    ctx.fillStyle = "#F8FAFC";
+    ctx.font = "bold 18px 'Fira Sans', sans-serif";
+    ctx.fillText(`StillUp Route Plotter — ${formatTargetDisplay(tab.target)} (${tab.resolvedIp || tab.target})`, 24, 34);
+    ctx.fillStyle = "#94A3B8";
+    ctx.font = "12px 'Fira Code', monospace";
+    const dest = getRpDestHop(tab);
+    const curTxt = dest && (dest.cur_rtt_ms ?? dest.last_rtt_ms) != null ? `${Number(dest.cur_rtt_ms ?? dest.last_rtt_ms).toFixed(1)} ms` : "—";
+    const lossTxt = dest && dest.loss_pct != null ? `${Number(dest.loss_pct).toFixed(1)}%` : "0%";
+    ctx.fillText(`Cycles: ${tab.cycles || 0}  •  Dest Cur: ${curTxt}  •  Dest Loss: ${lossTxt}  •  Generated: ${new Date().toISOString()}`, 24, 56);
+
+    // Hop Table Header
+    const scaleMax = computeRpScaleMax(hops);
+    let y = 84;
+    ctx.fillStyle = "#1E293B";
+    ctx.fillRect(24, y, W - 48, 28);
+    ctx.fillStyle = "#CBD5E1";
+    ctx.font = "bold 11px 'Fira Code', monospace";
+    ctx.fillText("Hop", 32, y + 18);
+    ctx.fillText("Cnt", 72, y + 18);
+    ctx.fillText("PL%", 120, y + 18);
+    ctx.fillText("IP / Hostname", 180, y + 18);
+    ctx.fillText("Cur", 540, y + 18);
+    ctx.fillText("Avg", 605, y + 18);
+    ctx.fillText("Min", 670, y + 18);
+    ctx.fillText("Max", 735, y + 18);
+    ctx.fillText(`Latency (0-${scaleMax}ms)`, 810, y + 18);
+    y += 30;
+
+    ctx.font = "12px 'Fira Code', monospace";
+    for (const h of hops) {
+      if (h.is_root_cause) {
+        ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
+        ctx.fillRect(24, y, W - 48, rowH - 2);
+      }
+      ctx.fillStyle = "#F8FAFC";
+      ctx.fillText(String(h.hop), 32, y + 17);
+      ctx.fillText(String(h.sent ?? tab.cycles ?? 0), 72, y + 17);
+      ctx.fillStyle = h.loss_kind === "real_loss" ? "#FCA5A5" : "#CBD5E1";
+      ctx.fillText(`${Number(h.loss_pct || 0).toFixed(1)}%`, 120, y + 17);
+
+      ctx.fillStyle = "#E2E8F0";
+      const hostStr = h.ip ? (h.hostname && h.hostname !== h.ip ? `${h.hostname} (${h.ip})` : h.ip) : "*";
+      ctx.fillText(hostStr.slice(0, 42), 180, y + 17);
+
+      const fms = (v) => (v !== null && v !== undefined ? Number(v).toFixed(1) : "—");
+      ctx.fillText(fms(h.cur_rtt_ms ?? h.last_rtt_ms), 540, y + 17);
+      ctx.fillText(fms(h.avg_rtt_ms), 605, y + 17);
+      ctx.fillText(fms(h.min_rtt_ms ?? h.best_rtt_ms), 670, y + 17);
+      ctx.fillText(fms(h.max_rtt_ms ?? h.worst_rtt_ms), 735, y + 17);
+
+      // Inline bar
+      const bx = 810;
+      const bw = 290;
+      ctx.fillStyle = "#1B2336";
+      ctx.fillRect(bx, y + 5, bw, 14);
+      const px = (v) => bx + Math.max(0, Math.min(1, Number(v) / scaleMax)) * bw;
+      const minV = h.min_rtt_ms ?? h.best_rtt_ms;
+      const maxV = h.max_rtt_ms ?? h.worst_rtt_ms;
+      if (minV != null && maxV != null) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.fillRect(px(minV), y + 8, Math.max(3, px(maxV) - px(minV)), 8);
+      }
+      if (h.avg_rtt_ms != null) {
+        ctx.fillStyle = "#F59E0B";
+        ctx.fillRect(px(h.avg_rtt_ms) - 1, y + 5, 2, 14);
+      }
+      const curV = h.cur_rtt_ms ?? h.last_rtt_ms;
+      if (curV != null) {
+        ctx.fillStyle = "#22C55E";
+        ctx.beginPath();
+        ctx.arc(px(curV), y + 12, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      y += rowH;
+    }
+
+    // Timeline composite
+    y += 12;
+    ctx.save();
+    ctx.translate(24, y);
+    ctx.fillStyle = "#1B2336";
+    ctx.fillRect(0, 0, W - 48, timelineH);
+    drawRpTimeline(out, tab, { w: W - 48, h: timelineH });
+    ctx.restore();
+    y += timelineH + 18;
+
+    // Annotations list
+    if (annCount > 0) {
+      ctx.fillStyle = "#F59E0B";
+      ctx.font = "bold 12px 'Fira Sans', sans-serif";
+      ctx.fillText("Annotations:", 24, y);
+      y += 18;
+      ctx.fillStyle = "#CBD5E1";
+      ctx.font = "11px 'Fira Code', monospace";
+      for (const ann of tab.annotations) {
+        ctx.fillText(`• ${ann.tsIso} ${ann.hop ? `[Hop ${ann.hop}] ` : ""}${ann.text}`, 32, y);
+        y += 18;
+      }
+    }
+
+    const link = document.createElement("a");
+    link.href = out.toDataURL("image/png");
+    link.download = `stillup-routeplot-${tab.target.replace(/[^a-zA-Z0-9._-]/g, "_")}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
   /* ---------- Event Wiring ---------- */
   function bindEvents() {
     for (const btn of document.querySelectorAll(".nav-item")) {
@@ -3484,6 +5066,230 @@
       }
     });
 
+    // Saved Targets & Diagnostics shortcuts
+    $("btn-diag-save-target")?.addEventListener("click", () => {
+      openSavedTargetsDialog(($("diag-target").value || "").trim(), "");
+    });
+    $("btn-diag-saved-targets")?.addEventListener("click", () => openSavedTargetsDialog());
+    $("btn-diag-to-routeplot")?.addEventListener("click", () => {
+      const target = ($("diag-target").value || "").trim() || "1.1.1.1";
+      launchRoutePlotterTarget(target, false);
+    });
+
+    $("btn-rp-save-target")?.addEventListener("click", () => {
+      openSavedTargetsDialog(($("rp-target").value || "").trim(), "");
+    });
+    $("btn-rp-saved-targets")?.addEventListener("click", () => openSavedTargetsDialog());
+
+    $("st-search-input")?.addEventListener("input", () => renderSavedTargetsDialog());
+    $("st-category-filter")?.addEventListener("change", () => renderSavedTargetsDialog());
+    $("st-form-cancel")?.addEventListener("click", () => resetSavedTargetForm());
+
+    $("st-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = ($("st-edit-id").value || "").trim();
+      const payload = {
+        address: ($("st-form-address").value || "").trim(),
+        label: ($("st-form-label").value || "").trim(),
+        category: $("st-form-category").value || "general",
+        notes: ($("st-form-notes").value || "").trim(),
+        pinned: $("st-form-pinned").checked,
+      };
+      if (!payload.address) return;
+      try {
+        if (editId) {
+          await apiJson(`/api/targets/${encodeURIComponent(editId)}`, {
+            method: "PUT",
+            body: JSON.stringify(payload),
+          });
+        } else {
+          await apiJson("/api/targets", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+        }
+        resetSavedTargetForm();
+        showToast(t("st_saved_toast"));
+        await refreshSavedTargets();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    // Route Plotter Controls
+    $("rp-target")?.addEventListener("input", (e) => {
+      const tab = getActiveRpTab();
+      if (tab && tab.status === "idle") {
+        tab.target = e.target.value;
+        renderRpTabsBar();
+      }
+    });
+
+    $("rp-interval")?.addEventListener("change", async (e) => {
+      const tab = getActiveRpTab();
+      if (!tab) return;
+      tab.intervalSec = Number(e.target.value || 2.5);
+      if (tab.sessionId && (tab.status === "running" || tab.status === "paused")) {
+        await controlRpTab(tab, "interval", { interval_sec: tab.intervalSec });
+      }
+    });
+
+    $("rp-autostop")?.addEventListener("change", (e) => {
+      const tab = getActiveRpTab();
+      if (tab) tab.autoStop = e.target.checked;
+    });
+
+    $("rp-rdns")?.addEventListener("change", (e) => {
+      const tab = getActiveRpTab();
+      if (tab) tab.resolveDns = e.target.checked;
+    });
+
+    $("rp-overlay-target")?.addEventListener("change", (e) => {
+      const tab = getActiveRpTab();
+      if (tab) {
+        tab.overlayTarget = e.target.checked;
+        drawRpTimeline();
+      }
+    });
+
+    for (const btn of document.querySelectorAll("[data-rp-window]")) {
+      btn.addEventListener("click", () => {
+        const tab = getActiveRpTab();
+        if (!tab) return;
+        tab.windowSec = Number(btn.dataset.rpWindow || 0);
+        for (const b of document.querySelectorAll("[data-rp-window]")) {
+          b.classList.toggle("is-active", b === btn);
+        }
+        drawRpTimeline();
+      });
+    }
+
+    $("btn-rp-trace")?.addEventListener("click", () => startRpTrace(getActiveRpTab()));
+    $("btn-rp-pause")?.addEventListener("click", async () => {
+      const tab = getActiveRpTab();
+      if (!tab) return;
+      await controlRpTab(tab, "pause");
+      tab.status = "paused";
+      renderRpTabsBar();
+      renderRpActiveTab();
+    });
+    $("btn-rp-resume")?.addEventListener("click", async () => {
+      const tab = getActiveRpTab();
+      if (!tab) return;
+      await controlRpTab(tab, "resume");
+      tab.status = "running";
+      renderRpTabsBar();
+      renderRpActiveTab();
+    });
+    $("btn-rp-stop")?.addEventListener("click", () => stopRpTab(getActiveRpTab()));
+    $("btn-rp-reset")?.addEventListener("click", async () => {
+      const tab = getActiveRpTab();
+      if (!tab) return;
+      if (tab.sessionId && (tab.status === "running" || tab.status === "paused")) {
+        await controlRpTab(tab, "reset");
+      }
+      tab.cycles = 0;
+      tab.hopBuffers = {};
+      tab.annotations = [];
+      tab.routeChanges = [];
+      for (const h of tab.hops || []) {
+        h.sent = 0;
+        h.loss_pct = 0;
+        h.cur_rtt_ms = null;
+        h.avg_rtt_ms = null;
+        h.min_rtt_ms = null;
+        h.max_rtt_ms = null;
+        h.jitter_ms = null;
+      }
+      renderRpTabsBar();
+      renderRpActiveTab();
+      drawRpTimeline();
+    });
+    $("btn-rp-retrace")?.addEventListener("click", async () => {
+      const tab = getActiveRpTab();
+      if (!tab) return;
+      if (tab.sessionId && (tab.status === "running" || tab.status === "paused")) {
+        await controlRpTab(tab, "rediscover");
+        showToast("Re-discovering route...");
+      } else {
+        startRpTrace(tab);
+      }
+    });
+    $("btn-rp-note")?.addEventListener("click", () => openRpNoteDialog());
+    $("btn-rp-export-png")?.addEventListener("click", () => exportRpPng(getActiveRpTab()));
+    $("btn-rp-export-csv")?.addEventListener("click", () => exportRpCsv(getActiveRpTab()));
+
+    $("rp-note-cancel")?.addEventListener("click", () => $("rp-note-dialog")?.close());
+    $("rp-note-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const tab = getActiveRpTab();
+      if (!tab) return;
+      const text = ($("rp-note-text").value || "").trim();
+      const tsIso = ($("rp-note-ts").value || "").trim() || new Date().toISOString();
+      const hopRaw = $("rp-note-hop").value;
+      const hop = hopRaw ? Number(hopRaw) : null;
+      if (!text) return;
+
+      if (tab.sessionId) {
+        try {
+          await apiJson(`/api/diagnostics/routeplot/${encodeURIComponent(tab.sessionId)}/annotate`, {
+            method: "POST",
+            body: JSON.stringify({ text, hop, timestamp_utc: tsIso }),
+          });
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      const exists = tab.annotations.some((a) => a.tsIso === tsIso && a.text === text);
+      if (!exists) {
+        tab.annotations.push({ ts: new Date(tsIso).getTime(), tsIso, hop, text });
+      }
+      $("rp-note-dialog").close();
+      drawRpTimeline();
+    });
+
+    const rpCanvas = $("rp-timeline-canvas");
+    const rpTip = $("rp-timeline-tooltip");
+    if (rpCanvas) {
+      rpCanvas.addEventListener("click", (e) => {
+        const meta = rpCanvas._rpMeta;
+        if (!meta) {
+          openRpNoteDialog();
+          return;
+        }
+        const rect = rpCanvas.getBoundingClientRect();
+        const frac = Math.min(1, Math.max(0, (e.clientX - rect.left - meta.pad.left) / meta.cw));
+        const ts = Math.round(meta.minTs + frac * (meta.maxTs - meta.minTs));
+        openRpNoteDialog(new Date(ts).toISOString());
+      });
+
+      rpCanvas.addEventListener("mousemove", (e) => {
+        const meta = rpCanvas._rpMeta;
+        if (!meta || !rpTip || !meta.samples.length) return;
+        const rect = rpCanvas.getBoundingClientRect();
+        const frac = Math.min(1, Math.max(0, (e.clientX - rect.left - meta.pad.left) / meta.cw));
+        const targetTs = meta.minTs + frac * (meta.maxTs - meta.minTs);
+        let closest = meta.samples[0];
+        let bestDist = Math.abs(closest.ts - targetTs);
+        for (const s of meta.samples) {
+          const d = Math.abs(s.ts - targetTs);
+          if (d < bestDist) {
+            bestDist = d;
+            closest = s;
+          }
+        }
+        rpTip.hidden = false;
+        rpTip.style.left = `${Math.min(rect.width - 170, Math.max(8, e.clientX - rect.left + 12))}px`;
+        rpTip.style.top = `${Math.max(8, e.clientY - rect.top - 28)}px`;
+        rpTip.textContent = `${formatTimeShort(closest.tsIso)} • ${closest.rtt !== null ? `${Number(closest.rtt).toFixed(1)} ms` : "LOSS"}`;
+      });
+
+      rpCanvas.addEventListener("mouseleave", () => {
+        if (rpTip) rpTip.hidden = true;
+      });
+    }
+
     if ("ResizeObserver" in window) {
       const ro = new ResizeObserver(() => {
         if (state.activeView === "overview") {
@@ -3495,6 +5301,9 @@
           drawDiagPingChart();
           drawDiagBbChart();
         }
+        if (state.activeView === "routeplot") {
+          drawRpTimeline();
+        }
         if (state.activeView === "apps") drawBandwidthChart("bandwidth-chart", null);
       });
       ro.observe($("latency-chart"));
@@ -3503,6 +5312,7 @@
       ro.observe($("bandwidth-chart"));
       ro.observe($("diag-ping-chart"));
       ro.observe($("diag-bb-chart"));
+      if ($("rp-timeline-canvas")) ro.observe($("rp-timeline-canvas"));
     }
 
     // Command Palette (Ctrl+K)
@@ -3511,11 +5321,14 @@
       return [
         { label: t("nav_overview"), hint: "View", run: () => switchView("overview") },
         { label: t("nav_diagnostics"), hint: "View", run: () => switchView("diagnostics") },
+        { label: t("nav_routeplot"), hint: "View", run: () => switchView("routeplot") },
         { label: t("nav_logs"), hint: "View", run: () => switchView("logs") },
         { label: t("nav_apps"), hint: "View", run: () => switchView("apps") },
         { label: t("nav_incidents"), hint: "View", run: () => switchView("incidents") },
         { label: t("nav_reports"), hint: "View", run: () => switchView("reports") },
         { label: t("nav_settings"), hint: "View", run: () => switchView("settings") },
+        { label: t("st_open_book"), hint: "Targets", run: () => openSavedTargetsDialog() },
+        { label: `${t("nav_routeplot")}: ${t("rp_btn_trace")}`, hint: "RoutePlot", run: () => { switchView("routeplot"); startRpTrace(getActiveRpTab()); } },
         { label: state.running ? t("btn_stop_monitor") : t("btn_start_monitor"), hint: "Monitor", run: () => $("btn-toggle-monitor").click() },
         { label: t("btn_probe_now"), hint: "Action", run: () => $("btn-probe-now").click() },
         { label: t("btn_run_ping"), hint: "Diag", run: () => { switchView("diagnostics"); startPing(); } },
@@ -3635,10 +5448,16 @@
       state.perTarget = boot.series_1h?.per_target || {};
       state.incidents = boot.incidents || [];
       state.targets = boot.latest_targets || [];
+      state.savedTargets = boot.saved_targets || [];
+      state.recentTargets = boot.recent_targets || [];
+      state.monitoredTargets = boot.config?.public_targets || [];
       state.logs = boot.logs || [];
       state.throughputHistory = boot.throughput_history || [];
       populateProfileSelector(boot.profiles || [], boot.current_profile || null);
       renderTargetToggles();
+      updateSavedTargetsDatalist();
+      ensureRpDefaultTab();
+      renderRpTabsBar();
       if (boot.dns_reachable !== undefined) state.dnsReachable = boot.dns_reachable;
       if (boot.dns_avg_rtt_ms !== undefined) state.dnsAvgRttMs = boot.dns_avg_rtt_ms;
       if (boot.interface_info) {
@@ -3649,6 +5468,7 @@
 
       populateSettingsForm(boot.config);
       renderQuickTargets();
+      renderRpQuickTargets();
       renderTopbarState();
       updateGlobalStatus(boot.last_classification || (state.running ? "MONITORING" : "IDLE"));
       renderKpis();

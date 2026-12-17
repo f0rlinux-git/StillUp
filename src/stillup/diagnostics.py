@@ -6,15 +6,25 @@ Author: f0rlinux
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
+import csv
+import ctypes
 import http.client
+import inspect
+import io
 import ipaddress
+import json
 import platform
 import re
 import socket
 import ssl
+import struct
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
+import uuid
 from collections import deque
 from collections.abc import AsyncIterator, Iterator, Sequence
 from dataclasses import dataclass
@@ -32,6 +42,18 @@ _HOP_LINE_RE = re.compile(r"^\s*(\d+)\s+(.*)$")
 _RTT_TOKEN_RE = re.compile(r"(<\s*1|\d+(?:[.,]\d+)?)\s*ms\b", re.IGNORECASE)
 _IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 _IPV6_RE = re.compile(r"\b(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}\b")
+_CGNAT_NETWORK = ipaddress.IPv4Network("100.64.0.0/10")
+
+_RDNS_LOCK = threading.Lock()
+_RDNS_CACHE: dict[str, str | None] = {}
+_RDNS_PENDING: set[str] = set()
+_RDNS_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
+    max_workers=8,
+    thread_name_prefix="stillup-rdns",
+)
+
+_RDAP_LOCK = threading.Lock()
+_RDAP_CACHE: dict[str, dict[str, Any]] = {}
 
 
 @dataclass(slots=True)
@@ -254,25 +276,279 @@ def parse_traceroute_line(line: str) -> TracerouteHop | None:
     )
 
 
+def _resolve_target_ip(target: str) -> str | None:
+    """Resolve a target IP or hostname to an IP string, preferring IPv4 with IPv6 fallback."""
+    cleaned = target.strip()
+    if not cleaned:
+        return None
+    try:
+        return str(ipaddress.ip_address(cleaned))
+    except ValueError:
+        pass
+
+    for family in (socket.AF_INET, socket.AF_INET6):
+        try:
+            infos = socket.getaddrinfo(cleaned, None, family=family, type=socket.SOCK_STREAM)
+            if infos:
+                return str(infos[0][4][0])
+        except OSError:
+            continue
+    try:
+        infos = socket.getaddrinfo(cleaned, None)
+        if infos:
+            return str(infos[0][4][0])
+    except OSError:
+        pass
+    return None
+
+
+def classify_hop_zone(ip: str | None, target_ip: str | None = None) -> str:
+    """Classify a hop IP into timeout, target, cgnat, lan, or wan."""
+    if not ip:
+        return "timeout"
+    try:
+        addr = ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return "wan"
+
+    if target_ip:
+        try:
+            if addr == ipaddress.ip_address(target_ip.strip()):
+                return "target"
+        except ValueError:
+            if ip.strip() == target_ip.strip():
+                return "target"
+
+    if isinstance(addr, ipaddress.IPv4Address) and addr in _CGNAT_NETWORK:
+        return "cgnat"
+    if addr.is_private or addr.is_loopback or addr.is_link_local:
+        return "lan"
+    return "wan"
+
+
+def analyze_hop_losses(hops: list[dict[str, Any]]) -> None:
+    """Annotate hop dicts in-place with loss_kind and is_root_cause."""
+    root_cause_assigned = False
+    for idx, hop in enumerate(hops):
+        ip = hop.get("ip")
+        loss_pct = float(hop.get("loss_pct", 0.0) or 0.0)
+        hop["is_root_cause"] = False
+
+        if not ip:
+            hop["loss_kind"] = "no_reply"
+            continue
+        if loss_pct <= 0.0:
+            hop["loss_kind"] = "none"
+            continue
+
+        downstream_losses = [
+            float(d.get("loss_pct", 0.0) or 0.0)
+            for d in hops[idx + 1 :]
+            if d.get("ip")
+        ]
+        if downstream_losses:
+            min_downstream_loss = min(downstream_losses)
+            if min_downstream_loss < loss_pct * 0.5 and min_downstream_loss < 5.0:
+                hop["loss_kind"] = "icmp_ratelimit"
+                continue
+
+        hop["loss_kind"] = "real_loss"
+        if not root_cause_assigned:
+            hop["is_root_cause"] = True
+            root_cause_assigned = True
+
+
+def _discover_hops_windows_icmp(
+    resolved_ip: str,
+    max_hops: int = 0,
+    timeout_sec: float = 2.0,
+    cancel_event: threading.Event | None = None,
+    stop_after_timeouts: int = 5,
+) -> list[TracerouteHop] | None:
+    """Discover route hops on Windows using unprivileged IcmpSendEcho in 16-TTL parallel waves."""
+    if platform.system().lower() != "windows":
+        return None
+    try:
+        addr = ipaddress.ip_address(resolved_ip)
+    except ValueError:
+        return None
+    if not isinstance(addr, ipaddress.IPv4Address):
+        return None
+
+    effective_max = 255 if int(max_hops) <= 0 else max(1, min(255, int(max_hops)))
+    timeout_ms = max(200, min(10000, int(float(timeout_sec) * 1000)))
+    stop_limit = max(0, int(stop_after_timeouts))
+
+    try:
+        from ctypes import wintypes
+
+        class _IpOptionInformation(ctypes.Structure):
+            _fields_ = [
+                ("Ttl", ctypes.c_ubyte),
+                ("Tos", ctypes.c_ubyte),
+                ("Flags", ctypes.c_ubyte),
+                ("OptionsSize", ctypes.c_ubyte),
+                ("OptionsData", ctypes.c_void_p),
+            ]
+
+        class _IcmpEchoReply(ctypes.Structure):
+            _fields_ = [
+                ("Address", ctypes.c_uint32),
+                ("Status", ctypes.c_uint32),
+                ("RoundTripTime", ctypes.c_uint32),
+                ("DataSize", ctypes.c_uint16),
+                ("Reserved", ctypes.c_uint16),
+                ("Data", ctypes.c_void_p),
+                ("Options", _IpOptionInformation),
+            ]
+
+        iphlpapi = ctypes.windll.iphlpapi
+        iphlpapi.IcmpCreateFile.argtypes = []
+        iphlpapi.IcmpCreateFile.restype = ctypes.c_void_p
+        iphlpapi.IcmpCloseHandle.argtypes = [ctypes.c_void_p]
+        iphlpapi.IcmpCloseHandle.restype = wintypes.BOOL
+        iphlpapi.IcmpSendEcho.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+            ctypes.c_void_p,
+            wintypes.WORD,
+            ctypes.POINTER(_IpOptionInformation),
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            wintypes.DWORD,
+        ]
+        iphlpapi.IcmpSendEcho.restype = wintypes.DWORD
+
+        dest_ip_int = struct.unpack("<I", socket.inet_aton(resolved_ip))[0]
+        payload = b"stillup-trace"
+        reply_size = ctypes.sizeof(_IcmpEchoReply) + len(payload) + 64
+        invalid_handle = ctypes.c_void_p(-1).value
+
+        def _probe_ttl(ttl: int) -> tuple[int, str | None, float | None, int | None]:
+            if cancel_event is not None and cancel_event.is_set():
+                return ttl, None, None, None
+            handle = iphlpapi.IcmpCreateFile()
+            if not handle or handle == invalid_handle:
+                raise OSError("IcmpCreateFile failed")
+            try:
+                opt = _IpOptionInformation(Ttl=ttl)
+                buf = ctypes.create_string_buffer(reply_size)
+                rc = iphlpapi.IcmpSendEcho(
+                    handle,
+                    dest_ip_int,
+                    payload,
+                    len(payload),
+                    ctypes.byref(opt),
+                    buf,
+                    reply_size,
+                    timeout_ms,
+                )
+                if rc == 0:
+                    return ttl, None, None, None
+                reply = _IcmpEchoReply.from_buffer_copy(buf)
+                status = int(reply.Status)
+                # IP_SUCCESS (0) or IP_TTL_EXPIRED_TRANSIT (11013)
+                if status in (0, 11013) and reply.Address != 0:
+                    hop_ip = socket.inet_ntoa(struct.pack("<I", reply.Address))
+                    rtt = 0.5 if reply.RoundTripTime == 0 else round(float(reply.RoundTripTime), 2)
+                    return ttl, hop_ip, rtt, status
+                return ttl, None, None, status
+            finally:
+                iphlpapi.IcmpCloseHandle(handle)
+
+        hops: list[TracerouteHop] = []
+        consecutive_timeouts = 0
+        reached = False
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16, thread_name_prefix="stillup-icmp") as pool:
+            for wave_start in range(1, effective_max + 1, 16):
+                if cancel_event is not None and cancel_event.is_set():
+                    break
+                wave_ttls = list(range(wave_start, min(effective_max, wave_start + 15) + 1))
+                results = list(pool.map(_probe_ttl, wave_ttls))
+                for ttl, hop_ip, rtt, status in results:
+                    if cancel_event is not None and cancel_event.is_set():
+                        reached = True
+                        break
+                    timed_out = hop_ip is None
+                    raw_line = (
+                        f"{ttl:>3}     *        *        *     Request timed out."
+                        if timed_out
+                        else f"{ttl:>3}    {rtt} ms  {hop_ip}"
+                    )
+                    hops.append(
+                        TracerouteHop(
+                            hop=ttl,
+                            ip=hop_ip,
+                            rtts_ms=[rtt] if rtt is not None else [None],
+                            avg_rtt_ms=rtt,
+                            timed_out=timed_out,
+                            raw_line=raw_line,
+                        )
+                    )
+                    if timed_out:
+                        consecutive_timeouts += 1
+                    else:
+                        consecutive_timeouts = 0
+
+                    if status == 0 or (hop_ip is not None and hop_ip == resolved_ip):
+                        reached = True
+                        break
+                    if stop_limit > 0 and consecutive_timeouts >= stop_limit:
+                        while hops and hops[-1].timed_out:
+                            hops.pop()
+                        reached = True
+                        break
+                if reached:
+                    break
+
+        if stop_limit > 0:
+            while hops and hops[-1].timed_out:
+                hops.pop()
+        return hops
+    except Exception:
+        return None
+
+
 def iter_traceroute(
     target: str,
-    max_hops: int = 20,
+    max_hops: int = 0,
     timeout_sec: float = 2.0,
     resolve_dns: bool = False,
     cancel_event: threading.Event | None = None,
+    stop_after_timeouts: int = 5,
+    use_fast_windows: bool = True,
 ) -> Iterator[TracerouteHop]:
-    """Run tracert/traceroute safely (shell=False) and yield parsed TracerouteHop objects live."""
+    """Run fast Windows ICMP discovery or tracert/traceroute safely (shell=False) and yield TracerouteHop objects."""
     clean_target = validate_target(target)
-    clamped_hops = max(1, min(40, int(max_hops)))
+    effective_max = 255 if int(max_hops) <= 0 else max(1, min(255, int(max_hops)))
     clamped_timeout = max(0.2, min(10.0, float(timeout_sec)))
+    stop_limit = max(0, int(stop_after_timeouts))
 
     system = platform.system().lower()
+    if use_fast_windows and system == "windows":
+        resolved_ip = _resolve_target_ip(clean_target)
+        if resolved_ip:
+            fast_hops = _discover_hops_windows_icmp(
+                resolved_ip=resolved_ip,
+                max_hops=effective_max,
+                timeout_sec=clamped_timeout,
+                cancel_event=cancel_event,
+                stop_after_timeouts=stop_limit,
+            )
+            if fast_hops is not None:
+                for hop in fast_hops:
+                    if cancel_event is not None and cancel_event.is_set():
+                        return
+                    yield hop
+                return
+
     if system == "windows":
         cmd = [
             "tracert",
             *([] if resolve_dns else ["-d"]),
             "-h",
-            str(clamped_hops),
+            str(effective_max),
             "-w",
             str(max(200, int(clamped_timeout * 1000))),
             clean_target,
@@ -282,7 +558,7 @@ def iter_traceroute(
             "traceroute",
             *([] if resolve_dns else ["-n"]),
             "-m",
-            str(clamped_hops),
+            str(effective_max),
             "-w",
             str(max(1, int(round(clamped_timeout)))),
             clean_target,
@@ -298,13 +574,28 @@ def iter_traceroute(
         shell=False,
     )
 
+    pending_timeouts: list[TracerouteHop] = []
     try:
         assert proc.stdout is not None
         for raw_line in proc.stdout:
             if cancel_event is not None and cancel_event.is_set():
                 break
             hop = parse_traceroute_line(raw_line)
-            if hop is not None:
+            if hop is None:
+                continue
+            if stop_limit > 0:
+                if hop.timed_out:
+                    pending_timeouts.append(hop)
+                    if len(pending_timeouts) >= stop_limit:
+                        pending_timeouts.clear()
+                        break
+                else:
+                    if pending_timeouts:
+                        for p_hop in pending_timeouts:
+                            yield p_hop
+                        pending_timeouts.clear()
+                    yield hop
+            else:
                 yield hop
     finally:
         if proc.poll() is None:
@@ -359,29 +650,53 @@ def _format_mtr_hops(hop_records: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "worst_ms": worst_ms,
             }
         )
+    analyze_hop_losses(formatted)
     return formatted
+
+
+def _call_iter_traceroute(
+    target: str,
+    max_hops: int,
+    timeout_sec: float,
+    resolve_dns: bool,
+    cancel_event: threading.Event | None,
+    stop_after_timeouts: int,
+) -> Iterator[TracerouteHop]:
+    params = inspect.signature(iter_traceroute).parameters
+    kwargs: dict[str, Any] = {
+        "max_hops": max_hops,
+        "timeout_sec": timeout_sec,
+        "resolve_dns": resolve_dns,
+        "cancel_event": cancel_event,
+    }
+    if "stop_after_timeouts" in params:
+        kwargs["stop_after_timeouts"] = stop_after_timeouts
+    return iter_traceroute(target, **kwargs)
 
 
 def iter_mtr(
     target: str,
     cycles: int = 5,
-    max_hops: int = 20,
+    max_hops: int = 0,
     timeout_sec: float = 1.5,
     cancel_event: threading.Event | None = None,
+    stop_after_timeouts: int = 5,
 ) -> Iterator[dict[str, Any]]:
     """Run an MTR-style multi-cycle hop latency/loss probe and yield per-cycle stats."""
     clean_target = validate_target(target)
-    clamped_cycles = max(1, min(20, int(cycles)))
-    clamped_hops = max(1, min(40, int(max_hops)))
+    clamped_cycles = 0 if int(cycles) <= 0 else max(1, min(100, int(cycles)))
+    effective_max_hops = 0 if int(max_hops) <= 0 else max(1, min(255, int(max_hops)))
     clamped_timeout = max(0.2, min(10.0, float(timeout_sec)))
+    stop_limit = max(0, int(stop_after_timeouts))
 
     hop_records: list[dict[str, Any]] = []
-    for thop in iter_traceroute(
+    for thop in _call_iter_traceroute(
         clean_target,
-        max_hops=clamped_hops,
+        max_hops=effective_max_hops,
         timeout_sec=clamped_timeout,
         resolve_dns=False,
         cancel_event=cancel_event,
+        stop_after_timeouts=stop_limit,
     ):
         if cancel_event is not None and cancel_event.is_set():
             return
@@ -424,7 +739,8 @@ def iter_mtr(
                 coros.append(_none())
         return list(await asyncio.gather(*coros))
 
-    for cycle_num in range(2, clamped_cycles + 1):
+    cycle_num = 2
+    while clamped_cycles == 0 or cycle_num <= clamped_cycles:
         if cancel_event is not None and cancel_event.is_set():
             return
         cycle_rtts = asyncio.run(_probe_cycle_hops())
@@ -438,6 +754,7 @@ def iter_mtr(
             "total_cycles": clamped_cycles,
             "hops": _format_mtr_hops(hop_records),
         }
+        cycle_num += 1
 
 
 def _bufferbloat_grade(delta_ms: float | None) -> str:
@@ -1094,3 +1411,634 @@ def run_bufferbloat_test(
         "ul_grade": ul_grade,
         "offline_note": offline_note,
     }
+
+
+def resolve_hostname_cached(ip: str | None) -> str | None:
+    """Return a cached reverse-DNS hostname for an IP without blocking."""
+    if not ip:
+        return None
+    cleaned = ip.strip()
+    if not cleaned:
+        return None
+    with _RDNS_LOCK:
+        return _RDNS_CACHE.get(cleaned)
+
+
+def schedule_rdns_lookup(ip: str | None) -> None:
+    """Schedule a background reverse-DNS lookup if the IP is not yet cached or pending."""
+    if not ip:
+        return
+    cleaned = ip.strip()
+    if not cleaned:
+        return
+    with _RDNS_LOCK:
+        if cleaned in _RDNS_CACHE or cleaned in _RDNS_PENDING:
+            return
+        _RDNS_PENDING.add(cleaned)
+
+    def _worker() -> None:
+        hostname: str | None = None
+        try:
+            host, _, _ = socket.gethostbyaddr(cleaned)
+            if host and host != cleaned:
+                hostname = host
+        except OSError:
+            hostname = None
+        finally:
+            with _RDNS_LOCK:
+                _RDNS_CACHE[cleaned] = hostname
+                _RDNS_PENDING.discard(cleaned)
+
+    try:
+        _RDNS_EXECUTOR.submit(_worker)
+    except RuntimeError:
+        with _RDNS_LOCK:
+            _RDNS_PENDING.discard(cleaned)
+
+
+def _extract_rdap_org(data: dict[str, Any]) -> str | None:
+    """Extract organization/entity name from an RDAP JSON payload."""
+    entities = data.get("entities")
+    if isinstance(entities, list):
+        preferred_roles = ("registrant", "administrative", "technical", "abuse")
+        ordered: list[dict[str, Any]] = []
+        for role in preferred_roles:
+            for ent in entities:
+                if isinstance(ent, dict) and role in (ent.get("roles") or []):
+                    ordered.append(ent)
+        for ent in entities:
+            if isinstance(ent, dict) and ent not in ordered:
+                ordered.append(ent)
+
+        for ent in ordered:
+            vcard = ent.get("vcardArray")
+            if isinstance(vcard, list) and len(vcard) >= 2 and isinstance(vcard[1], list):
+                for prop in vcard[1]:
+                    if isinstance(prop, list) and len(prop) >= 4 and prop[0] in ("fn", "org"):
+                        val = prop[3]
+                        if isinstance(val, str) and val.strip():
+                            return val.strip()
+            handle = ent.get("handle")
+            if isinstance(handle, str) and handle.strip():
+                return handle.strip()
+    name = data.get("name")
+    return name.strip() if isinstance(name, str) and name.strip() else None
+
+
+def _extract_rdap_asn(data: dict[str, Any]) -> str | None:
+    """Extract origin ASN string (e.g. 'AS13335') from an RDAP JSON payload if present."""
+    for key in ("arin_originas0_originautnums", "autnums"):
+        vals = data.get(key)
+        if isinstance(vals, list) and vals:
+            first = vals[0]
+            if isinstance(first, int):
+                return f"AS{first}"
+            if isinstance(first, str) and first.strip():
+                s = first.strip().upper()
+                return s if s.startswith("AS") else f"AS{s}"
+    remarks = data.get("remarks")
+    if isinstance(remarks, list):
+        for rem in remarks:
+            if not isinstance(rem, dict):
+                continue
+            desc = rem.get("description")
+            if isinstance(desc, list):
+                for line in desc:
+                    if isinstance(line, str):
+                        m = re.search(r"\bAS(\d+)\b", line, re.IGNORECASE)
+                        if m:
+                            return f"AS{m.group(1)}"
+    return None
+
+
+def _extract_rdap_cidr(data: dict[str, Any]) -> str | None:
+    """Extract CIDR block from an RDAP JSON payload."""
+    cidrs = data.get("cidr0_cidrs")
+    if isinstance(cidrs, list) and cidrs:
+        first = cidrs[0]
+        if isinstance(first, dict):
+            prefix = first.get("v4prefix") or first.get("v6prefix")
+            length = first.get("length")
+            if prefix is not None and length is not None:
+                return f"{prefix}/{length}"
+    start = data.get("startAddress")
+    end = data.get("endAddress")
+    if isinstance(start, str) and isinstance(end, str) and start and end:
+        return f"{start} - {end}"
+    return None
+
+
+def lookup_ip_rdap(ip: str) -> dict[str, Any]:
+    """Look up ASN/Org/CIDR metadata for an IP, returning local info immediately for non-public IPs."""
+    cleaned = ip.strip()
+    addr = ipaddress.ip_address(cleaned)
+    norm_ip = str(addr)
+
+    with _RDAP_LOCK:
+        cached = _RDAP_CACHE.get(norm_ip)
+        if cached is not None:
+            return dict(cached)
+
+    local_result: dict[str, Any] | None = None
+    if isinstance(addr, ipaddress.IPv4Address) and addr in _CGNAT_NETWORK:
+        local_result = {
+            "ip": norm_ip,
+            "org": "CGNAT (RFC 6598)",
+            "name": "Shared Address Space",
+            "country": None,
+            "cidr": "100.64.0.0/10",
+            "asn": None,
+            "source": "local",
+        }
+    elif addr.is_loopback:
+        local_result = {
+            "ip": norm_ip,
+            "org": "Loopback",
+            "name": "Loopback",
+            "country": None,
+            "cidr": "127.0.0.0/8" if addr.version == 4 else "::1/128",
+            "asn": None,
+            "source": "local",
+        }
+    elif addr.is_link_local:
+        local_result = {
+            "ip": norm_ip,
+            "org": "Link-Local",
+            "name": "Link-Local",
+            "country": None,
+            "cidr": "169.254.0.0/16" if addr.version == 4 else "fe80::/10",
+            "asn": None,
+            "source": "local",
+        }
+    elif addr.is_private or addr.is_reserved or addr.is_multicast:
+        local_result = {
+            "ip": norm_ip,
+            "org": "Private Network (LAN)",
+            "name": "Private Network",
+            "country": None,
+            "cidr": None,
+            "asn": None,
+            "source": "local",
+        }
+
+    if local_result is not None:
+        with _RDAP_LOCK:
+            _RDAP_CACHE[norm_ip] = dict(local_result)
+        return local_result
+
+    req = urllib.request.Request(
+        f"https://rdap.org/ip/{norm_ip}",
+        headers={
+            "Accept": "application/rdap+json, application/json",
+            "User-Agent": "StillUp-Diagnostics/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5.0) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            data = {}
+        result = {
+            "ip": norm_ip,
+            "org": _extract_rdap_org(data),
+            "name": data.get("name") if isinstance(data.get("name"), str) else None,
+            "country": data.get("country") if isinstance(data.get("country"), str) else None,
+            "cidr": _extract_rdap_cidr(data),
+            "asn": _extract_rdap_asn(data),
+            "source": "rdap.org",
+        }
+        with _RDAP_LOCK:
+            _RDAP_CACHE[norm_ip] = dict(result)
+        return result
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        return {
+            "ip": norm_ip,
+            "org": None,
+            "name": None,
+            "country": None,
+            "cidr": None,
+            "asn": None,
+            "source": "error",
+        }
+
+
+class RoutePlotSession:
+    """Continuous PingPlotter-style multi-hop latency/loss/route-change session."""
+
+    RING_CAPACITY = 3600
+
+    def __init__(
+        self,
+        target: str,
+        interval_sec: float = 2.5,
+        max_hops: int = 0,
+        stop_after_timeouts: int = 5,
+        timeout_sec: float = 1.5,
+        resolve_dns: bool = True,
+        rediscover_every: int = 20,
+        session_id: str | None = None,
+    ) -> None:
+        self.target = validate_target(target)
+        self.session_id = session_id or uuid.uuid4().hex[:12]
+        self.interval_sec = max(0.5, min(60.0, float(interval_sec)))
+        self.max_hops = 0 if int(max_hops) <= 0 else max(1, min(255, int(max_hops)))
+        self.stop_after_timeouts = max(0, int(stop_after_timeouts))
+        self.timeout_sec = max(0.2, min(10.0, float(timeout_sec)))
+        self.resolve_dns = bool(resolve_dns)
+        self.rediscover_every = max(0, int(rediscover_every))
+
+        self._lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._wake_event = threading.Event()
+        self._state = "running"
+        self._rediscover_requested = False
+        self._pending_events: deque[tuple[str, dict[str, Any]]] = deque()
+
+        self._resolved_ip: str | None = _resolve_target_ip(self.target)
+        self._hops: list[dict[str, Any]] = []
+        self._timestamps: deque[str] = deque(maxlen=self.RING_CAPACITY)
+        self._annotations: list[dict[str, Any]] = []
+        self._route_changes: list[dict[str, Any]] = []
+        self._cycle = 0
+
+    def _queue_status_locked(self) -> None:
+        self._pending_events.append(
+            (
+                "status",
+                {
+                    "session_id": self.session_id,
+                    "state": self._state,
+                    "interval_sec": self.interval_sec,
+                    "cycle": self._cycle,
+                },
+            )
+        )
+
+    def pause(self) -> None:
+        with self._lock:
+            if self._state != "stopped":
+                self._state = "paused"
+                self._queue_status_locked()
+        self._wake_event.set()
+
+    def resume(self) -> None:
+        with self._lock:
+            if self._state != "stopped":
+                self._state = "running"
+                self._queue_status_locked()
+        self._wake_event.set()
+
+    def stop(self) -> None:
+        with self._lock:
+            self._state = "stopped"
+            self._queue_status_locked()
+        self._stop_event.set()
+        self._wake_event.set()
+
+    def reset(self) -> None:
+        with self._lock:
+            self._cycle = 0
+            self._timestamps.clear()
+            self._annotations.clear()
+            self._route_changes.clear()
+            for rec in self._hops:
+                rec["sent"] = 0
+                rec["received"] = 0
+                rec["cur_ms"] = None
+                rec["rtts"].clear()
+            self._queue_status_locked()
+        self._wake_event.set()
+
+    def request_rediscover(self) -> None:
+        with self._lock:
+            self._rediscover_requested = True
+        self._wake_event.set()
+
+    def set_interval(self, sec: float) -> float:
+        clamped = max(0.5, min(60.0, float(sec)))
+        with self._lock:
+            self.interval_sec = clamped
+            self._queue_status_locked()
+        self._wake_event.set()
+        return clamped
+
+    def add_annotation(
+        self,
+        text: str,
+        hop: int | None = None,
+        timestamp_utc: str | None = None,
+    ) -> dict[str, Any]:
+        cleaned = text.strip()
+        if not cleaned:
+            raise ValueError("Annotation text cannot be empty.")
+        ts = timestamp_utc or datetime.now(timezone.utc).isoformat()
+        ann = {
+            "id": uuid.uuid4().hex[:8],
+            "timestamp_utc": ts,
+            "hop": int(hop) if hop is not None else None,
+            "text": cleaned,
+        }
+        with self._lock:
+            self._annotations.append(ann)
+            self._pending_events.append(("annotation", dict(ann)))
+        self._wake_event.set()
+        return dict(ann)
+
+    def _format_hops_locked(self) -> list[dict[str, Any]]:
+        formatted: list[dict[str, Any]] = []
+        for rec in self._hops:
+            ip = rec["ip"]
+            sent = int(rec["sent"])
+            received = int(rec["received"])
+            loss_pct = round(((sent - received) / sent) * 100.0, 1) if sent > 0 else 0.0
+            valid_rtts = [r for r in rec["rtts"] if r is not None]
+            cur_ms = rec["cur_ms"]
+            avg_ms = round(sum(valid_rtts) / len(valid_rtts), 2) if valid_rtts else None
+            min_ms = round(min(valid_rtts), 2) if valid_rtts else None
+            max_ms = round(max(valid_rtts), 2) if valid_rtts else None
+            jitter = calculate_jitter(valid_rtts) if len(valid_rtts) >= 2 else None
+            jitter_ms = round(jitter, 2) if jitter is not None else None
+            hostname = resolve_hostname_cached(ip) if (self.resolve_dns and ip) else None
+            formatted.append(
+                {
+                    "hop": rec["hop"],
+                    "ip": ip,
+                    "hostname": hostname,
+                    "zone": classify_hop_zone(ip, self._resolved_ip),
+                    "sent": sent,
+                    "received": received,
+                    "loss_pct": loss_pct,
+                    "cur_ms": cur_ms,
+                    "avg_ms": avg_ms,
+                    "min_ms": min_ms,
+                    "max_ms": max_ms,
+                    "jitter_ms": jitter_ms,
+                }
+            )
+        analyze_hop_losses(formatted)
+        return formatted
+
+    def get_snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            hops = self._format_hops_locked()
+            for hop_summary, rec in zip(hops, self._hops):
+                hop_summary["samples"] = list(rec["rtts"])
+            return {
+                "session_id": self.session_id,
+                "target": self.target,
+                "resolved_ip": self._resolved_ip,
+                "state": self._state,
+                "cycle": self._cycle,
+                "interval_sec": self.interval_sec,
+                "max_hops": self.max_hops,
+                "stop_after_timeouts": self.stop_after_timeouts,
+                "resolve_dns": self.resolve_dns,
+                "hops": hops,
+                "timestamps": list(self._timestamps),
+                "annotations": [dict(a) for a in self._annotations],
+                "route_changes": [dict(rc) for rc in self._route_changes],
+            }
+
+    def export_csv(self) -> str:
+        snap = self.get_snapshot()
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(
+            [
+                "timestamp_utc",
+                "cycle",
+                "hop",
+                "ip",
+                "hostname",
+                "zone",
+                "rtt_ms",
+                "loss_pct",
+                "loss_kind",
+                "is_root_cause",
+            ]
+        )
+        timestamps: list[str] = snap["timestamps"]
+        hops: list[dict[str, Any]] = snap["hops"]
+        for idx, ts in enumerate(timestamps):
+            for h in hops:
+                samples: list[float | None] = h.get("samples", [])
+                rtt_val = samples[idx] if idx < len(samples) else None
+                writer.writerow(
+                    [
+                        ts,
+                        idx + 1,
+                        h["hop"],
+                        h["ip"] or "*",
+                        h["hostname"] or "",
+                        h["zone"],
+                        "" if rtt_val is None else rtt_val,
+                        h["loss_pct"],
+                        h["loss_kind"],
+                        h["is_root_cause"],
+                    ]
+                )
+        return buf.getvalue()
+
+    def _run_discovery(self, reason: str) -> list[tuple[str, dict[str, Any]]]:
+        events: list[tuple[str, dict[str, Any]]] = []
+        with self._lock:
+            cycle_now = self._cycle
+        events.append(
+            (
+                "discovering",
+                {
+                    "session_id": self.session_id,
+                    "target": self.target,
+                    "cycle": cycle_now,
+                    "reason": reason,
+                },
+            )
+        )
+
+        discovered = list(
+            _call_iter_traceroute(
+                self.target,
+                max_hops=self.max_hops,
+                timeout_sec=self.timeout_sec,
+                resolve_dns=False,
+                cancel_event=self._stop_event,
+                stop_after_timeouts=self.stop_after_timeouts,
+            )
+        )
+        if self._stop_event.is_set():
+            return events
+
+        if self.resolve_dns:
+            for thop in discovered:
+                if thop.ip:
+                    schedule_rdns_lookup(thop.ip)
+
+        new_ips = [thop.ip for thop in discovered]
+        with self._lock:
+            if not self._resolved_ip:
+                self._resolved_ip = _resolve_target_ip(self.target)
+            old_ips = [rec["ip"] for rec in self._hops]
+            old_by_key = {(rec["hop"], rec["ip"]): rec for rec in self._hops}
+
+            new_hops: list[dict[str, Any]] = []
+            for thop in discovered:
+                existing = old_by_key.get((thop.hop, thop.ip))
+                if existing is not None:
+                    new_hops.append(existing)
+                else:
+                    new_hops.append(
+                        {
+                            "hop": thop.hop,
+                            "ip": thop.ip,
+                            "sent": 0,
+                            "received": 0,
+                            "cur_ms": None,
+                            "rtts": deque(maxlen=self.RING_CAPACITY),
+                        }
+                    )
+            self._hops = new_hops
+            formatted = self._format_hops_locked()
+
+            if old_ips and old_ips != new_ips:
+                change = {
+                    "session_id": self.session_id,
+                    "cycle": self._cycle,
+                    "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                    "old_ips": old_ips,
+                    "new_ips": new_ips,
+                    "hops": formatted,
+                }
+                self._route_changes.append(change)
+                events.append(("route_change", change))
+
+        events.append(
+            (
+                "route_ready",
+                {
+                    "session_id": self.session_id,
+                    "target": self.target,
+                    "resolved_ip": self._resolved_ip,
+                    "hop_count": len(formatted),
+                    "hops": formatted,
+                },
+            )
+        )
+        return events
+
+    def run_events(self) -> Iterator[tuple[str, dict[str, Any]]]:
+        """Yield SSE (event_name, payload) tuples for the life of the RoutePlotSession."""
+        with self._lock:
+            start_payload = {
+                "session_id": self.session_id,
+                "target": self.target,
+                "resolved_ip": self._resolved_ip,
+                "interval_sec": self.interval_sec,
+                "max_hops": self.max_hops,
+                "stop_after_timeouts": self.stop_after_timeouts,
+                "resolve_dns": self.resolve_dns,
+                "state": self._state,
+            }
+        yield ("start", start_payload)
+
+        for ev in self._run_discovery("initial"):
+            yield ev
+
+        use_tcp = [False]
+
+        async def _probe_hops(ips: list[str | None]) -> list[float | None]:
+            coros = []
+            for ip in ips:
+                if ip:
+                    coros.append(_probe_once_async(ip, self.timeout_sec, use_tcp))
+                else:
+                    async def _none() -> None:
+                        return None
+                    coros.append(_none())
+            return list(await asyncio.gather(*coros))
+
+        while not self._stop_event.is_set():
+            # Drain queued control/annotation events first
+            while True:
+                with self._lock:
+                    ev = self._pending_events.popleft() if self._pending_events else None
+                if ev is None:
+                    break
+                yield ev
+
+            with self._lock:
+                state = self._state
+                rediscover = self._rediscover_requested
+                if rediscover:
+                    self._rediscover_requested = False
+                cycle_now = self._cycle
+
+            if state == "stopped" or self._stop_event.is_set():
+                break
+
+            if state == "paused":
+                self._wake_event.wait(timeout=0.5)
+                self._wake_event.clear()
+                continue
+
+            if rediscover:
+                for ev in self._run_discovery("manual"):
+                    yield ev
+                if self._stop_event.is_set():
+                    break
+            elif self.rediscover_every > 0 and cycle_now > 0 and (cycle_now % self.rediscover_every == 0):
+                for ev in self._run_discovery("periodic"):
+                    yield ev
+                if self._stop_event.is_set():
+                    break
+
+            with self._lock:
+                hop_ips = [rec["ip"] for rec in self._hops]
+
+            if not hop_ips:
+                self._wake_event.wait(timeout=self.interval_sec)
+                self._wake_event.clear()
+                continue
+
+            sample_rtts = asyncio.run(_probe_hops(hop_ips))
+            if self._stop_event.is_set():
+                break
+
+            ts = datetime.now(timezone.utc).isoformat()
+            with self._lock:
+                self._cycle += 1
+                self._timestamps.append(ts)
+                for rec, rtt in zip(self._hops, sample_rtts):
+                    rec["sent"] += 1
+                    rec["cur_ms"] = rtt
+                    rec["rtts"].append(rtt)
+                    if rtt is not None:
+                        rec["received"] += 1
+                formatted = self._format_hops_locked()
+                payload = {
+                    "session_id": self.session_id,
+                    "target": self.target,
+                    "resolved_ip": self._resolved_ip,
+                    "state": self._state,
+                    "cycle": self._cycle,
+                    "timestamp_utc": ts,
+                    "hops": formatted,
+                    "sample_rtts": sample_rtts,
+                }
+
+            yield ("sample", payload)
+
+            with self._lock:
+                wait_sec = self.interval_sec
+            self._wake_event.wait(timeout=wait_sec)
+            self._wake_event.clear()
+
+        with self._lock:
+            self._state = "stopped"
+            done_payload = {
+                "session_id": self.session_id,
+                "target": self.target,
+                "state": "stopped",
+                "cycles": self._cycle,
+            }
+        yield ("done", done_payload)

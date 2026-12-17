@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import csv
 import html
+import inspect
 import io
+import ipaddress
 import json
 import os
 import platform
@@ -16,6 +18,7 @@ import sys
 import tempfile
 import threading
 import webbrowser
+from collections import OrderedDict
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
@@ -29,8 +32,10 @@ from stillup.alerts import send_test_alert
 from stillup.config import config_from_dict, config_to_dict, parse_duration, save_config
 from stillup.connections import capture_snapshot, get_interface_telemetry
 from stillup.diagnostics import (
+    RoutePlotSession,
     iter_mtr,
     iter_traceroute,
+    lookup_ip_rdap,
     run_bufferbloat_test,
     stream_ping,
     summarize_ping,
@@ -70,6 +75,71 @@ _ALLOWED_REPORT_EXTS: dict[str, str] = {
 _MAX_JSON_BYTES = 64 * 1024
 
 
+class _RoutePlotManager:
+    """Thread-safe manager for active RoutePlotSession instances and a completed LRU."""
+
+    MAX_ACTIVE = 4
+    MAX_COMPLETED = 8
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._active: dict[str, RoutePlotSession] = {}
+        self._completed: OrderedDict[str, RoutePlotSession] = OrderedDict()
+
+    def create_session(
+        self,
+        target: str,
+        *,
+        interval_sec: float = 2.5,
+        max_hops: int = 0,
+        stop_after_timeouts: int = 5,
+        timeout_sec: float = 1.5,
+        resolve_dns: bool = True,
+        rediscover_every: int = 20,
+    ) -> RoutePlotSession:
+        with self._lock:
+            if len(self._active) >= self.MAX_ACTIVE:
+                raise RuntimeError(f"Maximum concurrent routeplot sessions ({self.MAX_ACTIVE}) reached.")
+            session = RoutePlotSession(
+                target=target,
+                interval_sec=interval_sec,
+                max_hops=max_hops,
+                stop_after_timeouts=stop_after_timeouts,
+                timeout_sec=timeout_sec,
+                resolve_dns=resolve_dns,
+                rediscover_every=rediscover_every,
+            )
+            self._active[session.session_id] = session
+            return session
+
+    def get_session(self, session_id: str) -> RoutePlotSession | None:
+        with self._lock:
+            session = self._active.get(session_id)
+            if session is not None:
+                return session
+            session = self._completed.get(session_id)
+            if session is not None:
+                self._completed.move_to_end(session_id)
+            return session
+
+    def mark_completed(self, session_id: str) -> None:
+        with self._lock:
+            session = self._active.pop(session_id, None)
+            if session is None:
+                return
+            self._completed[session_id] = session
+            self._completed.move_to_end(session_id)
+            while len(self._completed) > self.MAX_COMPLETED:
+                self._completed.popitem(last=False)
+
+    def stop_all(self) -> None:
+        with self._lock:
+            active_sessions = list(self._active.values())
+        for session in active_sessions:
+            session.stop()
+            self.mark_completed(session.session_id)
+
+
 class StillUpHTTPServer(ThreadingHTTPServer):
     """Threaded HTTP server carrying a reference to MonitorService."""
 
@@ -83,7 +153,12 @@ class StillUpHTTPServer(ThreadingHTTPServer):
         service: MonitorService,
     ) -> None:
         self.service = service
+        self.routeplot_manager = _RoutePlotManager()
         super().__init__(server_address, handler_cls)
+
+    def server_close(self) -> None:
+        self.routeplot_manager.stop_all()
+        super().server_close()
 
     def handle_error(self, request: object, client_address: object) -> None:
         import sys
@@ -247,6 +322,10 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
     def service(self) -> MonitorService:
         return self.server.service  # type: ignore[attr-defined]
 
+    @property
+    def routeplot_manager(self) -> _RoutePlotManager:
+        return self.server.routeplot_manager  # type: ignore[attr-defined]
+
     def _send_bytes(
         self,
         status: int,
@@ -356,6 +435,9 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
             if path == "/api/interface":
                 self._send_json(HTTPStatus.OK, get_interface_telemetry())
                 return
+            if path == "/api/targets":
+                self._handle_targets_list(qs)
+                return
             if path == "/api/diagnostics/ping":
                 self._handle_diag_ping(qs)
                 return
@@ -367,6 +449,16 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
                 return
             if path == "/api/diagnostics/bufferbloat":
                 self._handle_diag_bufferbloat(qs)
+                return
+            if path == "/api/diagnostics/rdap":
+                self._handle_diag_rdap(qs)
+                return
+            if path == "/api/diagnostics/routeplot":
+                self._handle_diag_routeplot(qs)
+                return
+            if path.startswith("/api/diagnostics/routeplot/") and path.endswith("/export"):
+                session_id = unquote(path[len("/api/diagnostics/routeplot/") : -len("/export")].strip("/"))
+                self._handle_routeplot_export(session_id, qs)
                 return
             if path == "/api/reports":
                 reports = _scan_reports(Path(self.service.config.reports_dir))
@@ -479,10 +571,66 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
                 )
                 self._send_json(HTTPStatus.OK, result)
                 return
+            if path == "/api/targets":
+                self._handle_targets_create()
+                return
+            if path.startswith("/api/targets/") and path.endswith("/monitor"):
+                raw_id = path[len("/api/targets/") : -len("/monitor")].strip("/")
+                target_id = self._parse_int_id(raw_id, "target ID")
+                self._handle_target_toggle_monitor(target_id)
+                return
+            if path.startswith("/api/diagnostics/routeplot/") and path.endswith("/control"):
+                session_id = unquote(path[len("/api/diagnostics/routeplot/") : -len("/control")].strip("/"))
+                self._handle_routeplot_control(session_id)
+                return
+            if path.startswith("/api/diagnostics/routeplot/") and path.endswith("/annotate"):
+                session_id = unquote(path[len("/api/diagnostics/routeplot/") : -len("/annotate")].strip("/"))
+                self._handle_routeplot_annotate(session_id)
+                return
 
             self._send_error_json(HTTPStatus.NOT_FOUND, "Endpoint not found.")
         except OverflowError as exc:
             self._send_error_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, str(exc))
+        except (ValueError, json.JSONDecodeError) as exc:
+            self._send_error_json(HTTPStatus.BAD_REQUEST, str(exc))
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as exc:
+            self._send_error_json(HTTPStatus.INTERNAL_SERVER_ERROR, str(exc))
+
+    def do_PUT(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        try:
+            if path.startswith("/api/targets/"):
+                raw_id = path[len("/api/targets/") :].strip("/")
+                target_id = self._parse_int_id(raw_id, "target ID")
+                self._handle_targets_update(target_id)
+                return
+
+            self._send_error_json(HTTPStatus.NOT_FOUND, "Endpoint not found.")
+        except OverflowError as exc:
+            self._send_error_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, str(exc))
+        except (ValueError, json.JSONDecodeError) as exc:
+            self._send_error_json(HTTPStatus.BAD_REQUEST, str(exc))
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as exc:
+            self._send_error_json(HTTPStatus.INTERNAL_SERVER_ERROR, str(exc))
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        try:
+            if path.startswith("/api/targets/"):
+                raw_id = path[len("/api/targets/") :].strip("/")
+                target_id = self._parse_int_id(raw_id, "target ID")
+                self._handle_targets_delete(target_id)
+                return
+
+            self._send_error_json(HTTPStatus.NOT_FOUND, "Endpoint not found.")
         except (ValueError, json.JSONDecodeError) as exc:
             self._send_error_json(HTTPStatus.BAD_REQUEST, str(exc))
         except (BrokenPipeError, ConnectionResetError):
@@ -497,6 +645,24 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
             return
         self._send_bytes(HTTPStatus.OK, content_type, target.read_bytes())
 
+    @staticmethod
+    def _parse_int_id(raw: str, label: str = "ID") -> int:
+        if not raw or "/" in raw:
+            raise ValueError(f"Invalid {label}.")
+        try:
+            return int(raw)
+        except ValueError as exc:
+            raise ValueError(f"Invalid {label}.") from exc
+
+    def _detected_gateway(self, latest: list[dict[str, Any]] | None = None) -> str | None:
+        detected_gw = getattr(self.service.collector, "_cached_gateway", None)
+        if not detected_gw:
+            rows = latest if latest is not None else [serialize_measurement(m) for m in self.service.storage.get_latest_measurements()]
+            gw_row = next((m for m in rows if m.get("target_type") == "gateway"), None)
+            if gw_row:
+                detected_gw = gw_row.get("target")
+        return detected_gw
+
     def _handle_bootstrap(self) -> None:
         latest = [serialize_measurement(m) for m in self.service.storage.get_latest_measurements()]
         series_1h = _build_timeseries_payload(self.service, "1h")
@@ -508,11 +674,7 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
         )
         reports = _scan_reports(Path(self.service.config.reports_dir))
 
-        detected_gw = getattr(self.service.collector, "_cached_gateway", None)
-        if not detected_gw:
-            gw_row = next((m for m in latest if m.get("target_type") == "gateway"), None)
-            if gw_row:
-                detected_gw = gw_row.get("target")
+        detected_gw = self._detected_gateway(latest)
 
         last_outcome = getattr(self.service, "_last_outcome", None)
         if isinstance(last_outcome, dict):
@@ -548,8 +710,96 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
             "apps_snapshot": apps_snap,
             "throughput_history": self.service.get_throughput_history(),
             "reports": reports,
+            "saved_targets": [asdict(t) for t in self.service.storage.list_saved_targets()],
+            "recent_targets": self.service.storage.get_recent_targets(),
         }
         self._send_json(HTTPStatus.OK, payload)
+
+    def _handle_targets_list(self, qs: dict[str, list[str]]) -> None:
+        category = (qs.get("category") or [""])[0].strip() or None
+        saved = [asdict(t) for t in self.service.storage.list_saved_targets(category=category)]
+        recent = self.service.storage.get_recent_targets()
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "saved": saved,
+                "recent": recent,
+                "monitored": list(self.service.config.public_targets),
+                "gateway": self._detected_gateway(),
+            },
+        )
+
+    def _handle_targets_create(self) -> None:
+        body = self._read_json_body()
+        address = validate_target(str(body.get("address", "")))
+        label = str(body.get("label", ""))
+        category = str(body.get("category", "general"))
+        notes = str(body.get("notes", ""))
+        pinned = bool(body.get("pinned", False))
+        saved = self.service.storage.upsert_saved_target(
+            address=address,
+            label=label,
+            category=category,
+            notes=notes,
+            pinned=pinned,
+        )
+        self._send_json(HTTPStatus.OK, {"target": asdict(saved)})
+
+    def _handle_targets_update(self, target_id: int) -> None:
+        body = self._read_json_body()
+        address = validate_target(str(body["address"])) if "address" in body and body["address"] is not None else None
+        label = str(body["label"]) if "label" in body and body["label"] is not None else None
+        category = str(body["category"]) if "category" in body and body["category"] is not None else None
+        notes = str(body["notes"]) if "notes" in body and body["notes"] is not None else None
+        pinned = bool(body["pinned"]) if "pinned" in body and body["pinned"] is not None else None
+
+        updated = self.service.storage.update_saved_target(
+            target_id,
+            address=address,
+            label=label,
+            category=category,
+            notes=notes,
+            pinned=pinned,
+        )
+        if updated is None:
+            self._send_error_json(HTTPStatus.NOT_FOUND, "Target not found.")
+            return
+        self._send_json(HTTPStatus.OK, {"target": asdict(updated)})
+
+    def _handle_targets_delete(self, target_id: int) -> None:
+        deleted = self.service.storage.delete_saved_target(target_id)
+        if not deleted:
+            self._send_error_json(HTTPStatus.NOT_FOUND, "Target not found.")
+            return
+        self._send_json(HTTPStatus.OK, {"deleted": True, "id": target_id})
+
+    def _handle_target_toggle_monitor(self, target_id: int) -> None:
+        target = self.service.storage.get_saved_target(target_id)
+        if target is None:
+            self._send_error_json(HTTPStatus.NOT_FOUND, "Target not found.")
+            return
+
+        addr = target.address
+        current = list(self.service.config.public_targets)
+        if addr in current:
+            if len(current) <= 1:
+                raise ValueError("At least one monitored target must remain.")
+            new_targets = [t for t in current if t != addr]
+            monitored = False
+        else:
+            new_targets = [*current, addr]
+            monitored = True
+
+        new_cfg = config_from_dict({"public_targets": new_targets}, base=self.service.config)
+        save_config(new_cfg, self.service.config_path)
+        self.service.reload_config(new_cfg)
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "monitored": monitored,
+                "public_targets": list(new_cfg.public_targets),
+            },
+        )
 
     def _handle_incidents(self, qs: dict[str, list[str]]) -> None:
         window = (qs.get("window") or ["24h"])[0].strip().lower()
@@ -762,24 +1012,37 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
     def _handle_diag_traceroute(self, qs: dict[str, list[str]]) -> None:
         raw_target = (qs.get("target") or [""])[0]
         target = validate_target(raw_target)
-        max_hops = max(1, min(40, int((qs.get("max_hops") or ["20"])[0])))
+        raw_max_hops = int((qs.get("max_hops") or ["0"])[0])
+        max_hops = 0 if raw_max_hops <= 0 else min(255, raw_max_hops)
         timeout = max(0.2, min(10.0, float((qs.get("timeout") or ["2.0"])[0])))
         resolve_dns = (qs.get("resolve") or ["false"])[0].strip().lower() in ("1", "true", "yes")
+        stop_after_timeouts = max(0, min(50, int((qs.get("stop_after_timeouts") or ["5"])[0])))
 
+        self.service.storage.record_target_usage(target)
         self._begin_sse_headers(keep_alive=False)
-        self._write_sse_event("start", {"target": target, "max_hops": max_hops, "timeout_sec": timeout})
+        self._write_sse_event(
+            "start",
+            {
+                "target": target,
+                "max_hops": max_hops,
+                "timeout_sec": timeout,
+                "stop_after_timeouts": stop_after_timeouts,
+            },
+        )
 
         cancel_ev = threading.Event()
         total_hops = 0
         reached = False
         try:
-            for hop in iter_traceroute(
-                target,
-                max_hops=max_hops,
-                timeout_sec=timeout,
-                resolve_dns=resolve_dns,
-                cancel_event=cancel_ev,
-            ):
+            kwargs: dict[str, Any] = {
+                "max_hops": max_hops,
+                "timeout_sec": timeout,
+                "resolve_dns": resolve_dns,
+                "cancel_event": cancel_ev,
+            }
+            if "stop_after_timeouts" in inspect.signature(iter_traceroute).parameters:
+                kwargs["stop_after_timeouts"] = stop_after_timeouts
+            for hop in iter_traceroute(target, **kwargs):
                 total_hops += 1
                 if hop.ip == target:
                     reached = True
@@ -802,25 +1065,36 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
         raw_target = (qs.get("target") or [""])[0]
         target = validate_target(raw_target)
         cycles = max(1, min(20, int((qs.get("cycles") or ["5"])[0])))
-        max_hops = max(1, min(40, int((qs.get("max_hops") or ["20"])[0])))
+        raw_max_hops = int((qs.get("max_hops") or ["0"])[0])
+        max_hops = 0 if raw_max_hops <= 0 else min(255, raw_max_hops)
         timeout = max(0.2, min(10.0, float((qs.get("timeout") or ["1.5"])[0])))
+        stop_after_timeouts = max(0, min(50, int((qs.get("stop_after_timeouts") or ["5"])[0])))
 
+        self.service.storage.record_target_usage(target)
         self._begin_sse_headers(keep_alive=False)
         self._write_sse_event(
             "start",
-            {"target": target, "cycles": cycles, "max_hops": max_hops, "timeout_sec": timeout},
+            {
+                "target": target,
+                "cycles": cycles,
+                "max_hops": max_hops,
+                "timeout_sec": timeout,
+                "stop_after_timeouts": stop_after_timeouts,
+            },
         )
 
         cancel_ev = threading.Event()
         last_update: dict[str, Any] = {"cycle": 0, "total_cycles": cycles, "hops": []}
         try:
-            for update in iter_mtr(
-                target,
-                cycles=cycles,
-                max_hops=max_hops,
-                timeout_sec=timeout,
-                cancel_event=cancel_ev,
-            ):
+            kwargs: dict[str, Any] = {
+                "cycles": cycles,
+                "max_hops": max_hops,
+                "timeout_sec": timeout,
+                "cancel_event": cancel_ev,
+            }
+            if "stop_after_timeouts" in inspect.signature(iter_mtr).parameters:
+                kwargs["stop_after_timeouts"] = stop_after_timeouts
+            for update in iter_mtr(target, **kwargs):
                 last_update = update
                 self._write_sse_event("update", update)
 
@@ -844,6 +1118,131 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
             return
         finally:
             cancel_ev.set()
+
+    def _handle_diag_rdap(self, qs: dict[str, list[str]]) -> None:
+        raw_ip = (qs.get("ip") or [""])[0].strip()
+        if not raw_ip:
+            raise ValueError("ip query parameter is required.")
+        ip = str(ipaddress.ip_address(raw_ip))
+        self._send_json(HTTPStatus.OK, lookup_ip_rdap(ip))
+
+    def _handle_diag_routeplot(self, qs: dict[str, list[str]]) -> None:
+        raw_target = (qs.get("target") or [""])[0]
+        target = validate_target(raw_target)
+        interval = max(0.5, min(60.0, float((qs.get("interval") or ["2.5"])[0])))
+        raw_max_hops = int((qs.get("max_hops") or ["0"])[0])
+        max_hops = 0 if raw_max_hops <= 0 else min(255, raw_max_hops)
+        stop_after_timeouts = max(0, min(50, int((qs.get("stop_after_timeouts") or ["5"])[0])))
+        resolve_dns = (qs.get("resolve") or ["true"])[0].strip().lower() in ("1", "true", "yes")
+        timeout_sec = max(0.2, min(10.0, float((qs.get("timeout") or ["1.5"])[0])))
+        rediscover_every = max(0, int((qs.get("rediscover_every") or ["20"])[0]))
+
+        try:
+            session = self.routeplot_manager.create_session(
+                target,
+                interval_sec=interval,
+                max_hops=max_hops,
+                stop_after_timeouts=stop_after_timeouts,
+                timeout_sec=timeout_sec,
+                resolve_dns=resolve_dns,
+                rediscover_every=rediscover_every,
+            )
+        except RuntimeError as exc:
+            self._send_error_json(HTTPStatus.TOO_MANY_REQUESTS, str(exc))
+            return
+
+        self.service.storage.record_target_usage(target)
+        self._begin_sse_headers(keep_alive=False)
+        try:
+            for ev_name, payload in session.run_events():
+                self._write_sse_event(ev_name, payload)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            session.stop()
+            return
+        finally:
+            session.stop()
+            self.routeplot_manager.mark_completed(session.session_id)
+
+    def _handle_routeplot_control(self, session_id: str) -> None:
+        session = self.routeplot_manager.get_session(session_id)
+        if session is None:
+            self._send_error_json(HTTPStatus.NOT_FOUND, "RoutePlot session not found.")
+            return
+
+        body = self._read_json_body()
+        action = str(body.get("action", "")).strip().lower()
+        if action == "pause":
+            session.pause()
+        elif action == "resume":
+            session.resume()
+        elif action == "reset":
+            session.reset()
+        elif action == "rediscover":
+            session.request_rediscover()
+        elif action == "stop":
+            session.stop()
+        elif action == "interval":
+            if "interval_sec" not in body or body["interval_sec"] is None:
+                raise ValueError("interval_sec is required for interval action.")
+            session.set_interval(float(body["interval_sec"]))
+        else:
+            raise ValueError(f"Unsupported routeplot control action: {action}")
+
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "ok": True,
+                "session_id": session_id,
+                "action": action,
+                "interval_sec": session.interval_sec,
+            },
+        )
+
+    def _handle_routeplot_annotate(self, session_id: str) -> None:
+        session = self.routeplot_manager.get_session(session_id)
+        if session is None:
+            self._send_error_json(HTTPStatus.NOT_FOUND, "RoutePlot session not found.")
+            return
+
+        body = self._read_json_body()
+        text = str(body.get("text", ""))
+        raw_hop = body.get("hop")
+        hop = int(raw_hop) if raw_hop is not None else None
+        raw_ts = body.get("timestamp_utc")
+        timestamp_utc = str(raw_ts) if raw_ts is not None else None
+        annotation = session.add_annotation(text=text, hop=hop, timestamp_utc=timestamp_utc)
+        self._send_json(HTTPStatus.OK, {"annotation": annotation})
+
+    def _handle_routeplot_export(self, session_id: str, qs: dict[str, list[str]]) -> None:
+        session = self.routeplot_manager.get_session(session_id)
+        if session is None:
+            self._send_error_json(HTTPStatus.NOT_FOUND, "RoutePlot session not found.")
+            return
+
+        fmt = (qs.get("format") or ["csv"])[0].strip().lower()
+        if fmt == "csv":
+            body = session.export_csv().encode("utf-8")
+            self._send_bytes(
+                HTTPStatus.OK,
+                "text/csv; charset=utf-8",
+                body,
+                extra_headers={
+                    "Content-Disposition": f'attachment; filename="routeplot_{session_id}.csv"',
+                },
+            )
+            return
+        if fmt == "json":
+            body = json.dumps(session.get_snapshot(), indent=2).encode("utf-8")
+            self._send_bytes(
+                HTTPStatus.OK,
+                "application/json; charset=utf-8",
+                body,
+                extra_headers={
+                    "Content-Disposition": f'attachment; filename="routeplot_{session_id}.json"',
+                },
+            )
+            return
+        raise ValueError("format must be 'csv' or 'json'.")
 
     def _handle_diag_bufferbloat(self, qs: dict[str, list[str]]) -> None:
         raw_target = (qs.get("target") or ["1.1.1.1"])[0]

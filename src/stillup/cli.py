@@ -31,7 +31,112 @@ app = typer.Typer(
     help="Lightweight background internet stability monitor and outage reporter.",
     no_args_is_help=True,
 )
+targets_app = typer.Typer(
+    name="targets",
+    help="Manage saved IP and hostname targets.",
+    no_args_is_help=True,
+)
+app.add_typer(targets_app, name="targets")
 console = Console()
+
+
+def _resolve_cli_target(raw: str, config_path: Path = Path("config.yaml")) -> str:
+    """Resolve a saved target label to its address if configured, otherwise return *raw*."""
+    if not config_path.exists():
+        return raw
+    try:
+        cfg = load_config(config_path)
+        db_file = Path(cfg.db_path)
+        if not db_file.exists():
+            return raw
+        with Storage(db_file) as storage:
+            return storage.resolve_target_address(raw)
+    except Exception:
+        return raw
+
+
+@targets_app.command("list")
+def targets_list(
+    category: Optional[str] = typer.Option(None, "--category", help="Filter saved targets by category."),
+    config: Path = typer.Option(Path("config.yaml"), "--config", "-c", help="Path to config.yaml."),
+) -> None:
+    """List saved IP and hostname targets."""
+    cfg = load_config(config)
+    with Storage(cfg.db_path) as storage:
+        items = storage.list_saved_targets(category=category)
+
+    if not items:
+        console.print("[dim]No saved targets found.[/]")
+        return
+
+    table = Table(title="Saved Targets", expand=True, show_header=True, header_style="bold cyan")
+    table.add_column("ID", justify="right", width=4)
+    table.add_column("Address")
+    table.add_column("Label")
+    table.add_column("Category")
+    table.add_column("Pinned", justify="center")
+    table.add_column("Uses", justify="right")
+    table.add_column("Notes", style="dim")
+
+    for item in items:
+        table.add_row(
+            str(item.id if item.id is not None else "—"),
+            item.address,
+            item.label or "—",
+            item.category,
+            "[yellow]★[/]" if item.pinned else "—",
+            str(item.use_count),
+            item.notes or "—",
+        )
+    console.print(table)
+
+
+@targets_app.command("add")
+def targets_add(
+    address: str = typer.Argument(..., help="Target IP address or hostname."),
+    label: str = typer.Option("", "--label", "-l", help="Friendly label for the target."),
+    category: str = typer.Option("general", "--category", help="Category (general, gaming, work, dns, isp)."),
+    notes: str = typer.Option("", "--notes", help="Optional notes about this target."),
+    pinned: bool = typer.Option(False, "--pinned/--no-pinned", help="Pin target to quick chips."),
+    config: Path = typer.Option(Path("config.yaml"), "--config", "-c", help="Path to config.yaml."),
+) -> None:
+    """Save or update a target IP or hostname."""
+    from stillup.diagnostics import validate_target
+
+    try:
+        clean_addr = validate_target(address)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+    cfg = load_config(config)
+    with Storage(cfg.db_path) as storage:
+        saved = storage.upsert_saved_target(
+            clean_addr,
+            label=label,
+            category=category,
+            notes=notes,
+            pinned=pinned,
+        )
+    label_part = f" ({saved.label})" if saved.label else ""
+    console.print(
+        f"[green]Saved target #{saved.id}:[/] [bold]{saved.address}[/]{label_part} "
+        f"[dim][{saved.category}][/]"
+    )
+
+
+@targets_app.command("remove")
+def targets_remove(
+    target_id: int = typer.Argument(..., help="ID of the saved target to remove."),
+    config: Path = typer.Option(Path("config.yaml"), "--config", "-c", help="Path to config.yaml."),
+) -> None:
+    """Remove a saved target by its ID."""
+    cfg = load_config(config)
+    with Storage(cfg.db_path) as storage:
+        deleted = storage.delete_saved_target(target_id)
+    if not deleted:
+        console.print(f"[red]Saved target #{target_id} not found.[/]")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Removed saved target #{target_id}.[/]")
 
 
 def parse_window_spec(spec: str) -> timedelta:
@@ -519,16 +624,18 @@ def apps(
 
 @app.command()
 def ping(
-    target: str = typer.Argument(..., help="Target IP address or hostname to ping."),
+    target: str = typer.Argument(..., help="Target IP address, hostname, or saved label to ping."),
     count: int = typer.Option(4, "--count", "-n", help="Number of echo probes to send (1-50)."),
     timeout: float = typer.Option(2.0, "--timeout", "-t", help="Per-probe timeout in seconds."),
     interval: float = typer.Option(0.5, "--interval", "-i", help="Delay between probes in seconds."),
+    config: Path = typer.Option(Path("config.yaml"), "--config", "-c", help="Path to config.yaml."),
 ) -> None:
     """Ping a target IP or hostname live and display RTT, loss, and jitter."""
     from stillup.diagnostics import stream_ping, summarize_ping, validate_target
 
+    resolved = _resolve_cli_target(target, config)
     try:
-        clean_target = validate_target(target)
+        clean_target = validate_target(resolved)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
@@ -572,24 +679,30 @@ def ping(
 
 @app.command()
 def traceroute(
-    target: str = typer.Argument(..., help="Target IP address or hostname to trace."),
-    max_hops: int = typer.Option(20, "--max-hops", "-m", help="Maximum number of hops (1-40)."),
+    target: str = typer.Argument(..., help="Target IP address, hostname, or saved label to trace."),
+    max_hops: int = typer.Option(0, "--max-hops", "-m", help="Maximum number of hops (0 = unlimited up to 255)."),
     timeout: float = typer.Option(2.0, "--timeout", "-t", help="Per-hop timeout in seconds."),
     resolve: bool = typer.Option(False, "--resolve/--no-resolve", help="Resolve hop hostnames via DNS."),
+    stop_after_timeouts: int = typer.Option(
+        5, "--stop-after-timeouts", help="Stop after N consecutive timed-out hops (0 to disable)."
+    ),
+    config: Path = typer.Option(Path("config.yaml"), "--config", "-c", help="Path to config.yaml."),
 ) -> None:
     """Run a live traceroute to a target IP or hostname."""
     import threading
     from stillup.diagnostics import iter_traceroute, validate_target
 
+    resolved = _resolve_cli_target(target, config)
     try:
-        clean_target = validate_target(target)
+        clean_target = validate_target(resolved)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
     cancel_ev = threading.Event()
+    hops_label = "unlimited" if max_hops == 0 else str(max_hops)
     console.print(
         f"[bold cyan]StillUp Traceroute[/] -> [bold]{clean_target}[/] "
-        f"(max_hops={max_hops}, timeout={timeout}s, resolve={'on' if resolve else 'off'})"
+        f"(max_hops={hops_label}, timeout={timeout}s, resolve={'on' if resolve else 'off'})"
     )
     try:
         for hop in iter_traceroute(
@@ -597,6 +710,7 @@ def traceroute(
             max_hops=max_hops,
             timeout_sec=timeout,
             resolve_dns=resolve,
+            stop_after_timeouts=stop_after_timeouts,
             cancel_event=cancel_ev,
         ):
             rtts = "  ".join(f"{r:.1f}ms" if r is not None else "*" for r in hop.rtts_ms)
@@ -613,28 +727,34 @@ def traceroute(
 
 @app.command()
 def mtr(
-    target: str = typer.Argument(..., help="Target IP address or hostname to trace with MTR."),
-    cycles: int = typer.Option(5, "--cycles", "-n", help="Number of probe cycles per hop (1-20)."),
-    max_hops: int = typer.Option(20, "--max-hops", "-m", help="Maximum number of hops (1-40)."),
+    target: str = typer.Argument(..., help="Target IP address, hostname, or saved label to trace with MTR."),
+    cycles: int = typer.Option(5, "--cycles", "-n", help="Number of probe cycles per hop (0 = continuous)."),
+    max_hops: int = typer.Option(0, "--max-hops", "-m", help="Maximum number of hops (0 = unlimited up to 255)."),
+    config: Path = typer.Option(Path("config.yaml"), "--config", "-c", help="Path to config.yaml."),
 ) -> None:
     """Run an MTR-style multi-cycle hop latency and packet loss trace."""
     import threading
     from stillup.diagnostics import iter_mtr, validate_target
 
+    resolved = _resolve_cli_target(target, config)
     try:
-        clean_target = validate_target(target)
+        clean_target = validate_target(resolved)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
     cancel_ev = threading.Event()
+    cycles_label = "continuous" if cycles == 0 else str(cycles)
+    hops_label = "unlimited" if max_hops == 0 else str(max_hops)
     console.print(
-        f"[bold cyan]StillUp MTR[/] -> [bold]{clean_target}[/] (cycles={cycles}, max_hops={max_hops})"
+        f"[bold cyan]StillUp MTR[/] -> [bold]{clean_target}[/] (cycles={cycles_label}, max_hops={hops_label})"
     )
     last_data: dict[str, object] | None = None
     try:
         for update in iter_mtr(clean_target, cycles=cycles, max_hops=max_hops, cancel_event=cancel_ev):
             last_data = update
-            console.print(f"  [dim]Cycle {update['cycle']}/{update['total_cycles']} completed ({len(update['hops'])} hops)[/]")
+            total_c = update.get("total_cycles")
+            cycle_str = f"{update['cycle']}/{total_c}" if total_c else f"{update['cycle']}"
+            console.print(f"  [dim]Cycle {cycle_str} completed ({len(update['hops'])} hops)[/]")
     except KeyboardInterrupt:
         cancel_ev.set()
         console.print("[dim]MTR cancelled.[/]")

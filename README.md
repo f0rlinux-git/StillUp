@@ -16,7 +16,9 @@ When your internet drops or lags during a call, it's hard to tell whether the pr
 
 - **Gateway, ISP & DNS fault detection:** Checks your local gateway, public IPs (`1.1.1.1`, `8.8.8.8`), and UDP/53 DNS at the same time and classifies each check as `OK`, `DEGRADED`, `DNS_OUTAGE`, `ISP_OUTAGE`, or `LOCAL_OUTAGE`.
 - **Local live UI (`stillup ui`):** Dashboard with real-time latency, jitter/loss, and bandwidth charts, live logs, EN/TR language switch, and a `Ctrl+K` command palette.
-- **Built-in diagnostics:** Run `ping`, `traceroute`, `mtr`, and `bufferbloat` (idle vs. loaded latency graded A+ to F) from the CLI or UI.
+- **Built-in diagnostics:** Run `ping`, `traceroute` (including unlimited-hop mode up to TTL 255 with auto-stop), `mtr`, and `bufferbloat` (idle vs. loaded latency graded A+ to F) from the CLI or UI.
+- **Route Plotter (PingPlotter 5-style):** Multi-tab continuous path tracing with inline latency/jitter bars, a synchronized timeline graph, smart loss vs. ICMP rate-limit analysis, RDAP ASN/org lookup, hop annotations, and PNG/CSV export.
+- **Saved Targets (IP Notebook):** Save frequently tested IPs and hostnames with labels and categories (`general`, `gaming`, `work`, `dns`, `isp`), pin them in the UI, or manage them via `stillup targets`.
 - **Active apps & bandwidth:** See which processes have active network connections alongside live upload/download throughput (`stillup apps` or UI).
 - **Reports, heatmap & alerts:** Export PNG, Markdown, HTML, CSV, and printable ISP reports, plus a 7x24 congestion heatmap and SLA tracking. Supports desktop notifications, quiet hours, jitter alerts, and `generic` / `discord` / `telegram` webhooks, and captures a quick traceroute + active apps snapshot when an outage starts.
 - **Local & private:** Never queries or logs your public IP, Wi-Fi SSID/BSSID, or MAC address. Uses unprivileged ICMP (`icmplib`) and falls back to TCP/443 if ICMP is blocked.
@@ -90,13 +92,17 @@ stillup export --format csv --last 24h --type measurements
 stillup export --format csv --last 7d --type incidents
 ```
 
-**Diagnostics**
+**Diagnostics & Route Plotter**
 
 ```bash
 stillup ping 1.1.1.1 --count 8
-stillup traceroute 8.8.8.8 --max-hops 20
+stillup traceroute 8.8.8.8 --max-hops 0    # 0 = unlimited hops (up to TTL 255, auto-stop)
 stillup mtr 1.1.1.1 --cycles 5 --max-hops 20
 stillup bufferbloat --target 1.1.1.1 --duration 10
+
+stillup targets list
+stillup targets add 1.1.1.1 --label "Cloudflare DNS" --category dns
+stillup targets remove 1
 ```
 
 ### Configuration
@@ -155,7 +161,9 @@ MIT ([LICENSE](LICENSE))
 
 - **Ağ geçidi, İSS ve DNS arıza ayrımı:** Yerel ağ geçidini (gateway), dış hedefleri (`1.1.1.1`, `8.8.8.8`) ve UDP/53 DNS sunucularını aynı anda kontrol eder; her ölçümü `OK`, `DEGRADED`, `DNS_OUTAGE`, `ISP_OUTAGE` veya `LOCAL_OUTAGE` olarak sınıflandırır.
 - **Yerel canlı arayüz (`stillup ui`):** Gerçek zamanlı gecikme, jitter/kayıp ve bant genişliği grafikleri, anlık loglar, TR/EN dil geçişi ve `Ctrl+K` komut paleti.
-- **Dahili ağ testleri:** `ping`, `traceroute`, `mtr` ve `bufferbloat` (boşta ve yük altında gecikme, A+ ile F arası not) testlerini hem terminalden hem arayüzden çalıştırabilirsiniz.
+- **Dahili ağ testleri:** `ping`, `traceroute` (otomatik durdurmalı, TTL 255'e kadar sınırsız hop modu dahil), `mtr` ve `bufferbloat` (boşta ve yük altında gecikme, A+ ile F arası not) testlerini hem terminalden hem arayüzden çalıştırabilirsiniz.
+- **Rota Çizici (PingPlotter 5 tarzı):** Çoklu sekme desteğiyle sürekli rota takibi, satır içi gecikme/jitter çubukları, senkronize zaman çizelgesi grafiği, akıllı paket kaybı ve ICMP hız sınırı ayrımı, RDAP ASN/kurum sorgusu, hop notları ve PNG/CSV dışa aktarımı sunar.
+- **Kayıtlı Hedefler (IP Defteri):** Sık test ettiğiniz IP ve alan adlarını etiket ve kategori (`general`, `gaming`, `work`, `dns`, `isp`) ile kaydedin, arayüzde sabitleyin veya `stillup targets` ile yönetin.
 - **Aktif uygulamalar ve hız:** Hangi uygulamaların internet kullandığını anlık indirme/yükleme hızıyla birlikte gösterir (`stillup apps` veya arayüz).
 - **Raporlar, ısı haritası ve uyarılar:** PNG, Markdown, HTML, CSV ve yazdırılabilir İSS raporları ile 7x24 yoğunluk ısı haritası ve SLA takibi sunar. Masaüstü bildirimi, sessiz saatler, jitter uyarısı ve `generic` / `discord` / `telegram` webhook desteği vardır; kesinti başladığında otomatik traceroute ve aktif uygulama kaydı alır.
 - **Yerel ve gizlilik odaklı:** Genel IP adresinizi, Wi-Fi SSID/BSSID veya MAC adresinizi sorgulamaz ve kaydetmez. Yönetici izni gerektirmeyen ICMP (`icmplib`) kullanır; engellendiği durumlarda otomatik olarak TCP/443'e geçer.
@@ -229,13 +237,17 @@ stillup export --format csv --last 24h --type measurements
 stillup export --format csv --last 7d --type incidents
 ```
 
-**Ağ Testleri**
+**Ağ Testleri ve Rota Çizici**
 
 ```bash
 stillup ping 1.1.1.1 --count 8
-stillup traceroute 8.8.8.8 --max-hops 20
+stillup traceroute 8.8.8.8 --max-hops 0    # 0 = sınırsız hop (TTL 255'e kadar, otomatik durur)
 stillup mtr 1.1.1.1 --cycles 5 --max-hops 20
 stillup bufferbloat --target 1.1.1.1 --duration 10
+
+stillup targets list
+stillup targets add 1.1.1.1 --label "Cloudflare DNS" --category dns
+stillup targets remove 1
 ```
 
 ### Yapılandırma

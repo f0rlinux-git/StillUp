@@ -54,6 +54,21 @@ class Incident:
     profile_id: str = "default"
 
 
+@dataclass(slots=True)
+class SavedTarget:
+    """Saved IP address or hostname target with optional label, category, and usage stats."""
+
+    address: str
+    label: str = ""
+    category: str = "general"
+    notes: str = ""
+    pinned: bool = False
+    use_count: int = 0
+    last_used_at: str | None = None
+    created_at: str = ""
+    id: int | None = None
+
+
 class Storage:
     """Thread-safe SQLite storage manager running in WAL mode."""
 
@@ -133,6 +148,27 @@ class Storage:
 
                 CREATE INDEX IF NOT EXISTS idx_incident_snapshots_incident_id
                     ON incident_snapshots (incident_id);
+
+                CREATE TABLE IF NOT EXISTS saved_targets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    address TEXT NOT NULL UNIQUE,
+                    label TEXT NOT NULL DEFAULT '',
+                    category TEXT NOT NULL DEFAULT 'general',
+                    notes TEXT NOT NULL DEFAULT '',
+                    pinned INTEGER NOT NULL DEFAULT 0,
+                    use_count INTEGER NOT NULL DEFAULT 0,
+                    last_used_at TEXT,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_saved_targets_pinned_used
+                    ON saved_targets (pinned DESC, use_count DESC, last_used_at DESC);
+
+                CREATE TABLE IF NOT EXISTS target_history (
+                    address TEXT PRIMARY KEY,
+                    last_used_at TEXT NOT NULL,
+                    use_count INTEGER NOT NULL DEFAULT 1
+                );
                 """
             )
             for table in ("measurements", "incidents"):
@@ -473,6 +509,7 @@ class Storage:
             m_count = int(self._conn.execute("SELECT COUNT(*) FROM measurements").fetchone()[0])
             i_count = int(self._conn.execute("SELECT COUNT(*) FROM incidents").fetchone()[0])
             s_count = int(self._conn.execute("SELECT COUNT(*) FROM incident_snapshots").fetchone()[0])
+            st_count = int(self._conn.execute("SELECT COUNT(*) FROM saved_targets").fetchone()[0])
             j_mode = self.get_journal_mode()
             size_bytes = (
                 Path(self.db_path).stat().st_size
@@ -485,6 +522,7 @@ class Storage:
                 "measurements_count": m_count,
                 "incidents_count": i_count,
                 "snapshots_count": s_count,
+                "saved_targets_count": st_count,
                 "journal_mode": j_mode,
             }
 
@@ -510,6 +548,244 @@ class Storage:
             finally:
                 dst.close()
         return target
+
+    def list_saved_targets(self, category: str | None = None) -> list[SavedTarget]:
+        """Return saved targets ordered by pinned status, usage count, and recency."""
+        with self._lock:
+            if category is not None and category.strip():
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM saved_targets
+                    WHERE category = ?
+                    ORDER BY pinned DESC, use_count DESC, last_used_at DESC, id ASC
+                    """,
+                    (category.strip(),),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM saved_targets
+                    ORDER BY pinned DESC, use_count DESC, last_used_at DESC, id ASC
+                    """
+                ).fetchall()
+            return [self._row_to_saved_target(r) for r in rows]
+
+    def get_saved_target(self, target_id: int) -> SavedTarget | None:
+        """Return a single saved target by ID, or None if not found."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM saved_targets WHERE id = ?",
+                (target_id,),
+            ).fetchone()
+            return self._row_to_saved_target(row) if row is not None else None
+
+    def get_saved_target_by_address(self, address: str) -> SavedTarget | None:
+        """Return a single saved target by normalized address, or None if not found."""
+        clean_addr = address.strip().lower()
+        if not clean_addr:
+            return None
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM saved_targets WHERE address = ?",
+                (clean_addr,),
+            ).fetchone()
+            return self._row_to_saved_target(row) if row is not None else None
+
+    def resolve_target_address(self, query: str) -> str:
+        """Resolve a saved target label (case-insensitively) to its address, else return query."""
+        cleaned = query.strip()
+        if not cleaned:
+            return query
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT address FROM saved_targets
+                WHERE LOWER(label) = LOWER(?) AND label != ''
+                ORDER BY pinned DESC, use_count DESC, id ASC
+                LIMIT 1
+                """,
+                (cleaned,),
+            ).fetchone()
+            return str(row["address"]) if row is not None else query
+
+    def upsert_saved_target(
+        self,
+        address: str,
+        label: str = "",
+        category: str = "general",
+        notes: str = "",
+        pinned: bool = False,
+    ) -> SavedTarget:
+        """Insert or update a saved target normalized by lowercase address."""
+        clean_addr = address.strip().lower()
+        if not clean_addr:
+            raise ValueError("Target address cannot be empty.")
+        clean_label = label.strip()
+        clean_cat = category.strip() or "general"
+        clean_notes = notes.strip()
+        pinned_int = 1 if pinned else 0
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO saved_targets (
+                    address, label, category, notes, pinned, use_count, last_used_at, created_at
+                ) VALUES (?, ?, ?, ?, ?, 0, NULL, ?)
+                ON CONFLICT(address) DO UPDATE SET
+                    label = excluded.label,
+                    category = excluded.category,
+                    notes = excluded.notes,
+                    pinned = excluded.pinned
+                """,
+                (clean_addr, clean_label, clean_cat, clean_notes, pinned_int, now),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM saved_targets WHERE address = ?",
+                (clean_addr,),
+            ).fetchone()
+            assert row is not None
+            return self._row_to_saved_target(row)
+
+    def update_saved_target(
+        self,
+        target_id: int,
+        *,
+        address: str | None = None,
+        label: str | None = None,
+        category: str | None = None,
+        notes: str | None = None,
+        pinned: bool | None = None,
+    ) -> SavedTarget | None:
+        """Update fields of an existing saved target by ID; return None if missing."""
+        with self._lock:
+            existing = self._conn.execute(
+                "SELECT * FROM saved_targets WHERE id = ?",
+                (target_id,),
+            ).fetchone()
+            if existing is None:
+                return None
+
+            updates: list[str] = []
+            params: list[Any] = []
+            if address is not None:
+                clean_addr = address.strip().lower()
+                if not clean_addr:
+                    raise ValueError("Target address cannot be empty.")
+                updates.append("address = ?")
+                params.append(clean_addr)
+            if label is not None:
+                updates.append("label = ?")
+                params.append(label.strip())
+            if category is not None:
+                updates.append("category = ?")
+                params.append(category.strip() or "general")
+            if notes is not None:
+                updates.append("notes = ?")
+                params.append(notes.strip())
+            if pinned is not None:
+                updates.append("pinned = ?")
+                params.append(1 if pinned else 0)
+
+            if updates:
+                params.append(target_id)
+                self._conn.execute(
+                    f"UPDATE saved_targets SET {', '.join(updates)} WHERE id = ?",
+                    params,
+                )
+                self._conn.commit()
+
+            row = self._conn.execute(
+                "SELECT * FROM saved_targets WHERE id = ?",
+                (target_id,),
+            ).fetchone()
+            return self._row_to_saved_target(row) if row is not None else None
+
+    def delete_saved_target(self, target_id: int) -> bool:
+        """Delete a saved target by ID; return True if a row was deleted."""
+        with self._lock:
+            cur = self._conn.execute(
+                "DELETE FROM saved_targets WHERE id = ?",
+                (target_id,),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    def record_target_usage(self, address: str) -> None:
+        """Upsert target_history and increment saved_targets usage if the address is saved."""
+        clean_addr = address.strip().lower()
+        if not clean_addr:
+            return
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO target_history (address, last_used_at, use_count)
+                VALUES (?, ?, 1)
+                ON CONFLICT(address) DO UPDATE SET
+                    last_used_at = excluded.last_used_at,
+                    use_count = target_history.use_count + 1
+                """,
+                (clean_addr, now),
+            )
+            self._conn.execute(
+                """
+                UPDATE saved_targets
+                SET use_count = use_count + 1,
+                    last_used_at = ?
+                WHERE address = ?
+                """,
+                (now, clean_addr),
+            )
+            self._conn.commit()
+
+    def get_recent_targets(self, limit: int = 12) -> list[dict[str, Any]]:
+        """Return recently used targets joined with any matching saved_targets metadata."""
+        clamped_limit = max(1, int(limit))
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    h.address AS address,
+                    h.last_used_at AS last_used_at,
+                    h.use_count AS use_count,
+                    s.id AS saved_id,
+                    s.label AS label,
+                    s.category AS category,
+                    s.pinned AS pinned
+                FROM target_history h
+                LEFT JOIN saved_targets s ON s.address = h.address
+                ORDER BY h.last_used_at DESC
+                LIMIT ?
+                """,
+                (clamped_limit,),
+            ).fetchall()
+            return [
+                {
+                    "address": str(r["address"]),
+                    "last_used_at": str(r["last_used_at"]),
+                    "use_count": int(r["use_count"]),
+                    "label": str(r["label"]) if r["label"] is not None else "",
+                    "category": str(r["category"]) if r["category"] is not None else "",
+                    "pinned": bool(r["pinned"]) if r["pinned"] is not None else False,
+                    "saved_id": int(r["saved_id"]) if r["saved_id"] is not None else None,
+                }
+                for r in rows
+            ]
+
+    @staticmethod
+    def _row_to_saved_target(row: sqlite3.Row) -> SavedTarget:
+        return SavedTarget(
+            id=int(row["id"]),
+            address=str(row["address"]),
+            label=str(row["label"]),
+            category=str(row["category"]),
+            notes=str(row["notes"]),
+            pinned=bool(row["pinned"]),
+            use_count=int(row["use_count"]),
+            last_used_at=str(row["last_used_at"]) if row["last_used_at"] is not None else None,
+            created_at=str(row["created_at"]),
+        )
 
     @staticmethod
     def _row_to_measurement(row: sqlite3.Row) -> Measurement:

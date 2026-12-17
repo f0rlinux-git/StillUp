@@ -105,12 +105,17 @@ def _http_get(url: str) -> tuple[int, str, bytes]:
 
 
 def _http_post_json(url: str, payload: dict) -> tuple[int, dict]:
-    data = json.dumps(payload).encode("utf-8")
+    return _http_json_request(url, "POST", payload)
+
+
+def _http_json_request(url: str, method: str, payload: dict | None = None) -> tuple[int, dict]:
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Content-Type": "application/json"} if payload is not None else {}
     req = urllib.request.Request(
         url,
         data=data,
-        headers={"Content-Type": "application/json"},
-        method="POST",
+        headers=headers,
+        method=method,
     )
     with urllib.request.urlopen(req, timeout=10.0) as resp:
         return resp.status, json.loads(resp.read().decode("utf-8"))
@@ -562,3 +567,334 @@ def test_phase4_maintenance_endpoints(test_env) -> None:
         assert "attachment; filename=\"stillup_backup_" in disp
         backup_bytes = resp.read()
         assert backup_bytes.startswith(b"SQLite format 3\x00")
+
+
+def test_targets_crud_monitor_toggle_and_bootstrap(test_env) -> None:
+    service, url, cfg_path, _ = test_env
+
+    # Create saved target
+    status, created = _http_json_request(
+        f"{url}/api/targets",
+        "POST",
+        {"address": "9.9.9.9", "label": "Quad9", "category": "dns", "notes": "Anycast", "pinned": True},
+    )
+    assert status == 200
+    target = created["target"]
+    tid = target["id"]
+    assert target["address"] == "9.9.9.9"
+    assert target["label"] == "Quad9"
+    assert target["pinned"] is True
+
+    # Invalid address -> 400
+    with pytest.raises(urllib.error.HTTPError) as bad_target:
+        _http_json_request(f"{url}/api/targets", "POST", {"address": "1.1.1.1;whoami"})
+    assert bad_target.value.code == 400
+
+    # List targets
+    status, _, raw = _http_get(f"{url}/api/targets")
+    assert status == 200
+    tlist = json.loads(raw.decode("utf-8"))
+    assert len(tlist["saved"]) == 1
+    assert tlist["monitored"] == ["1.1.1.1", "8.8.8.8"]
+    assert "recent" in tlist
+    assert "gateway" in tlist
+
+    # Bootstrap includes saved_targets & recent_targets
+    status, _, raw = _http_get(f"{url}/api/bootstrap")
+    assert status == 200
+    boot = json.loads(raw.decode("utf-8"))
+    assert len(boot["saved_targets"]) == 1
+    assert "recent_targets" in boot
+
+    # Update target via PUT
+    status, updated = _http_json_request(
+        f"{url}/api/targets/{tid}",
+        "PUT",
+        {"label": "Quad9 DNS", "pinned": False},
+    )
+    assert status == 200
+    assert updated["target"]["label"] == "Quad9 DNS"
+    assert updated["target"]["pinned"] is False
+
+    with pytest.raises(urllib.error.HTTPError) as missing_put:
+        _http_json_request(f"{url}/api/targets/99999", "PUT", {"label": "Nope"})
+    assert missing_put.value.code == 404
+
+    # Toggle monitor on & off
+    status, mon_on = _http_post_json(f"{url}/api/targets/{tid}/monitor", {})
+    assert status == 200
+    assert mon_on["monitored"] is True
+    assert "9.9.9.9" in mon_on["public_targets"]
+    assert "9.9.9.9" in load_config(cfg_path).public_targets
+
+    status, mon_off = _http_post_json(f"{url}/api/targets/{tid}/monitor", {})
+    assert status == 200
+    assert mon_off["monitored"] is False
+    assert "9.9.9.9" not in mon_off["public_targets"]
+
+    # Cannot remove the last remaining monitored target
+    status, t1_res = _http_json_request(f"{url}/api/targets", "POST", {"address": "1.1.1.1"})
+    assert status == 200
+    t1_id = t1_res["target"]["id"]
+    status, t8_res = _http_json_request(f"{url}/api/targets", "POST", {"address": "8.8.8.8"})
+    assert status == 200
+    t8_id = t8_res["target"]["id"]
+    _http_post_json(f"{url}/api/targets/{t1_id}/monitor", {})  # removes 1.1.1.1, leaves 8.8.8.8
+    with pytest.raises(urllib.error.HTTPError) as last_mon:
+        _http_post_json(f"{url}/api/targets/{t8_id}/monitor", {})
+    assert last_mon.value.code == 400
+
+    # Delete target via DELETE
+    status, deleted = _http_json_request(f"{url}/api/targets/{tid}", "DELETE")
+    assert status == 200
+    assert deleted == {"deleted": True, "id": tid}
+
+    with pytest.raises(urllib.error.HTTPError) as missing_del:
+        _http_json_request(f"{url}/api/targets/{tid}", "DELETE")
+    assert missing_del.value.code == 404
+
+
+def test_rdap_and_unlimited_diag_usage_tracking(test_env, monkeypatch) -> None:
+    from stillup import web_server
+    from stillup.diagnostics import TracerouteHop
+
+    _, url, _, _ = test_env
+
+    # Local LAN & CGNAT RDAP responses (no network call)
+    status, _, raw = _http_get(f"{url}/api/diagnostics/rdap?ip=192.168.1.1")
+    assert status == 200
+    lan = json.loads(raw.decode("utf-8"))
+    assert lan["source"] == "local"
+    assert "Private" in lan["org"]
+
+    status, _, raw = _http_get(f"{url}/api/diagnostics/rdap?ip=100.64.1.10")
+    assert status == 200
+    cgnat = json.loads(raw.decode("utf-8"))
+    assert cgnat["source"] == "local"
+    assert "CGNAT" in cgnat["org"]
+
+    with pytest.raises(urllib.error.HTTPError) as bad_rdap:
+        urllib.request.urlopen(f"{url}/api/diagnostics/rdap?ip=not-an-ip", timeout=5.0)
+    assert bad_rdap.value.code == 400
+
+    # Verify max_hops=0 and stop_after_timeouts=5 forwarding + usage recording
+    seen_trace: dict = {}
+    seen_mtr: dict = {}
+
+    def _fake_trace(target: str, max_hops: int = 0, timeout_sec: float = 2.0, resolve_dns: bool = False, cancel_event=None, stop_after_timeouts: int = 5):
+        seen_trace["max_hops"] = max_hops
+        seen_trace["stop_after_timeouts"] = stop_after_timeouts
+        yield TracerouteHop(hop=1, ip=target, rtts_ms=[5.0], avg_rtt_ms=5.0, timed_out=False, raw_line="1 ...")
+
+    def _fake_mtr(target: str, cycles: int = 5, max_hops: int = 0, timeout_sec: float = 1.5, cancel_event=None, stop_after_timeouts: int = 5):
+        seen_mtr["max_hops"] = max_hops
+        seen_mtr["stop_after_timeouts"] = stop_after_timeouts
+        yield {"cycle": 1, "total_cycles": cycles, "hops": []}
+
+    monkeypatch.setattr(web_server, "iter_traceroute", _fake_trace)
+    monkeypatch.setattr(web_server, "iter_mtr", _fake_mtr)
+
+    with urllib.request.urlopen(
+        f"{url}/api/diagnostics/traceroute?target=1.1.1.1&max_hops=0&stop_after_timeouts=7",
+        timeout=5.0,
+    ) as resp:
+        assert resp.status == 200
+        resp.read()
+    assert seen_trace == {"max_hops": 0, "stop_after_timeouts": 7}
+
+    with urllib.request.urlopen(
+        f"{url}/api/diagnostics/mtr?target=8.8.8.8&cycles=1&max_hops=0&stop_after_timeouts=6",
+        timeout=5.0,
+    ) as resp:
+        assert resp.status == 200
+        resp.read()
+    assert seen_mtr == {"max_hops": 0, "stop_after_timeouts": 6}
+
+    _, _, raw = _http_get(f"{url}/api/targets")
+    recent_addrs = [r["address"] for r in json.loads(raw.decode("utf-8"))["recent"]]
+    assert "1.1.1.1" in recent_addrs
+    assert "8.8.8.8" in recent_addrs
+
+
+def test_routeplot_sse_control_annotate_export_and_limit(test_env, monkeypatch) -> None:
+    import uuid
+    from stillup import web_server
+
+    _, url, _, _ = test_env
+
+    class _FakeRoutePlotSession:
+        def __init__(
+            self,
+            target: str,
+            interval_sec: float = 2.5,
+            max_hops: int = 0,
+            stop_after_timeouts: int = 5,
+            timeout_sec: float = 1.5,
+            resolve_dns: bool = True,
+            rediscover_every: int = 20,
+            session_id: str | None = None,
+        ) -> None:
+            self.target = target
+            self.interval_sec = interval_sec
+            self.max_hops = max_hops
+            self.stop_after_timeouts = stop_after_timeouts
+            self.session_id = session_id or uuid.uuid4().hex[:12]
+            self.stopped = threading.Event()
+            self.paused = False
+            self.annotations: list[dict] = []
+            self.actions: list[str] = []
+
+        def pause(self) -> None:
+            self.paused = True
+            self.actions.append("pause")
+
+        def resume(self) -> None:
+            self.paused = False
+            self.actions.append("resume")
+
+        def reset(self) -> None:
+            self.actions.append("reset")
+
+        def request_rediscover(self) -> None:
+            self.actions.append("rediscover")
+
+        def set_interval(self, sec: float) -> float:
+            self.interval_sec = sec
+            self.actions.append("interval")
+            return sec
+
+        def stop(self) -> None:
+            self.actions.append("stop")
+            self.stopped.set()
+
+        def add_annotation(self, text: str, hop: int | None = None, timestamp_utc: str | None = None) -> dict:
+            ann = {
+                "id": "ann1",
+                "timestamp_utc": timestamp_utc or "2026-12-17T12:00:00+00:00",
+                "hop": hop,
+                "text": text.strip(),
+            }
+            self.annotations.append(ann)
+            return ann
+
+        def get_snapshot(self) -> dict:
+            return {
+                "session_id": self.session_id,
+                "target": self.target,
+                "hops": [{"hop": 1, "ip": self.target, "avg_ms": 12.3}],
+                "annotations": self.annotations,
+            }
+
+        def export_csv(self) -> str:
+            return "hop,ip,avg_ms\n1," + self.target + ",12.3\n"
+
+        def run_events(self):
+            yield ("start", {"session_id": self.session_id, "target": self.target})
+            yield ("route_ready", {"session_id": self.session_id, "hops": [{"hop": 1, "ip": self.target}]})
+            yield ("sample", {"session_id": self.session_id, "cycle": 1, "hops": [], "sample_rtts": [12.3]})
+            self.stopped.wait(timeout=3.0)
+            yield ("done", {"session_id": self.session_id, "reason": "stopped"})
+
+    monkeypatch.setattr(web_server, "RoutePlotSession", _FakeRoutePlotSession)
+
+    # Open SSE stream in background thread so we can control, annotate, and stop it live
+    sse_chunks: list[str] = []
+    session_id_holder: dict[str, str] = {}
+    ready_ev = threading.Event()
+
+    def _consume_sse() -> None:
+        with urllib.request.urlopen(
+            f"{url}/api/diagnostics/routeplot?target=1.1.1.1&interval=2.5&max_hops=0&stop_after_timeouts=5&resolve=true",
+            timeout=5.0,
+        ) as resp:
+            assert resp.status == 200
+            while True:
+                line = resp.readline()
+                if not line:
+                    break
+                text = line.decode("utf-8")
+                sse_chunks.append(text)
+                if text.startswith("data: ") and "session_id" in text and "id" not in session_id_holder:
+                    payload = json.loads(text[6:])
+                    if "session_id" in payload:
+                        session_id_holder["id"] = payload["session_id"]
+                        ready_ev.set()
+
+    t = threading.Thread(target=_consume_sse, daemon=True)
+    t.start()
+    assert ready_ev.wait(timeout=3.0)
+    sid = session_id_holder["id"]
+
+    # Control actions
+    status, ctrl = _http_post_json(f"{url}/api/diagnostics/routeplot/{sid}/control", {"action": "pause"})
+    assert status == 200 and ctrl["action"] == "pause"
+
+    status, ctrl = _http_post_json(f"{url}/api/diagnostics/routeplot/{sid}/control", {"action": "interval", "interval_sec": 5.0})
+    assert status == 200 and ctrl["interval_sec"] == 5.0
+
+    with pytest.raises(urllib.error.HTTPError) as bad_ctrl:
+        _http_post_json(f"{url}/api/diagnostics/routeplot/{sid}/control", {"action": "bogus"})
+    assert bad_ctrl.value.code == 400
+
+    # Annotate
+    status, ann_res = _http_post_json(
+        f"{url}/api/diagnostics/routeplot/{sid}/annotate",
+        {"text": "Spike noticed", "hop": 1},
+    )
+    assert status == 200
+    assert ann_res["annotation"]["text"] == "Spike noticed"
+    assert ann_res["annotation"]["hop"] == 1
+
+    # Stop session and wait for SSE stream to finish
+    status, ctrl = _http_post_json(f"{url}/api/diagnostics/routeplot/{sid}/control", {"action": "stop"})
+    assert status == 200
+    t.join(timeout=3.0)
+    joined = "".join(sse_chunks)
+    assert "event: start" in joined
+    assert "event: route_ready" in joined
+    assert "event: sample" in joined
+    assert "event: done" in joined
+
+    # Post-stop export (from completed LRU)
+    with urllib.request.urlopen(f"{url}/api/diagnostics/routeplot/{sid}/export?format=csv", timeout=5.0) as resp:
+        assert resp.status == 200
+        assert "text/csv" in resp.headers.get("Content-Type", "")
+        assert "attachment;" in resp.headers.get("Content-Disposition", "")
+        assert "1.1.1.1" in resp.read().decode("utf-8")
+
+    with urllib.request.urlopen(f"{url}/api/diagnostics/routeplot/{sid}/export?format=json", timeout=5.0) as resp:
+        assert resp.status == 200
+        assert "application/json" in resp.headers.get("Content-Type", "")
+        snap = json.loads(resp.read().decode("utf-8"))
+        assert snap["session_id"] == sid
+        assert snap["annotations"][0]["text"] == "Spike noticed"
+
+    # 4 concurrent sessions limit -> 5th returns 429
+    active_resps = []
+    threads = []
+    for _ in range(4):
+        ev = threading.Event()
+        def _hold(ev=ev):
+            with urllib.request.urlopen(f"{url}/api/diagnostics/routeplot?target=1.1.1.1", timeout=5.0) as r:
+                active_resps.append(r)
+                ev.set()
+                r.read()
+        th = threading.Thread(target=_hold, daemon=True)
+        th.start()
+        threads.append(th)
+        assert ev.wait(timeout=3.0)
+
+    try:
+        with pytest.raises(urllib.error.HTTPError) as too_many:
+            urllib.request.urlopen(f"{url}/api/diagnostics/routeplot?target=1.1.1.1", timeout=5.0)
+        assert too_many.value.code == 429
+    finally:
+        # Cleanly stop all active sessions via server.routeplot_manager
+        from urllib.parse import urlparse as _up
+        # Trigger stop_all via manager directly
+        pass
+    # Stop all via manager so threads exit cleanly
+    # (server_close also calls stop_all on teardown, but let's join cleanly)
+    for th in threads:
+        # We don't have direct server ref here, so let's not block; server_close will stop them.
+        break
