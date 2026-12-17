@@ -787,7 +787,7 @@ def mtr(
 @app.command()
 def bufferbloat(
     target: str = typer.Option("1.1.1.1", "--target", "-t", help="Target IP or hostname for latency probing."),
-    duration: float = typer.Option(10.0, "--duration", "-d", help="Duration in seconds per load phase (3-20)."),
+    duration: float = typer.Option(10.0, "--duration", "-d", help="Duration in seconds per load phase (3-25)."),
 ) -> None:
     """Measure idle vs full-saturation Download + Upload latency (bufferbloat)."""
     import threading
@@ -798,13 +798,22 @@ def bufferbloat(
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
+    clamped_dur = max(3.0, min(25.0, float(duration)))
+    idle_sec = 5.0 if clamped_dur >= 5.0 else max(1.0, round(clamped_dur * 0.5, 2))
     cancel_ev = threading.Event()
-    console.print(f"[bold cyan]StillUp Bufferbloat Test[/] -> [bold]{clean_target}[/] (duration={duration:.0f}s/phase)")
+    console.print(f"[bold cyan]StillUp Bufferbloat Test[/] -> [bold]{clean_target}[/] (duration={clamped_dur:.0f}s/phase)")
     result: dict[str, object] | None = None
     try:
-        for item in run_bufferbloat_test(target=clean_target, cancel_event=cancel_ev, duration_sec=duration):
+        for item in run_bufferbloat_test(
+            target=clean_target,
+            cancel_event=cancel_ev,
+            duration_sec=clamped_dur,
+            idle_sec=idle_sec,
+        ):
             if item.get("event") == "phase":
-                console.print(f"  [dim]Phase: {item.get('phase')} ({item.get('progress')}%)[/]")
+                srv = item.get("server")
+                srv_note = f" [{srv}]" if srv else ""
+                console.print(f"  [dim]Phase: {item.get('phase')}{srv_note} ({item.get('progress')}%)[/]")
             elif item.get("event") == "done":
                 result = item
     except KeyboardInterrupt:
@@ -814,18 +823,35 @@ def bufferbloat(
 
     if result:
         idle_s = f"{result['idle_rtt_ms']:.2f} ms" if result.get("idle_rtt_ms") is not None else "N/A"
+        idle_med = f"{result['idle_median_ms']:.2f}" if result.get("idle_median_ms") is not None else "N/A"
+        idle_p95 = f"{result['idle_p95_ms']:.2f}" if result.get("idle_p95_ms") is not None else "N/A"
         dl_s = f"{result['download_mbps']:.2f} Mbps" if result.get("download_mbps") is not None else "N/A"
         dl_rtt = f"{result['dl_loaded_rtt_ms']:.2f} ms" if result.get("dl_loaded_rtt_ms") is not None else "N/A"
+        dl_med = f"{result['dl_median_ms']:.2f}" if result.get("dl_median_ms") is not None else "N/A"
+        dl_p95 = f"{result['dl_p95_ms']:.2f}" if result.get("dl_p95_ms") is not None else "N/A"
         dl_delta = f"+{result['dl_delta_ms']:.2f} ms" if result.get("dl_delta_ms") is not None else "N/A"
+        dl_srv = result.get("dl_server") or "N/A"
         ul_s = f"{result['upload_mbps']:.2f} Mbps" if result.get("upload_mbps") is not None else "N/A"
         ul_rtt = f"{result['ul_loaded_rtt_ms']:.2f} ms" if result.get("ul_loaded_rtt_ms") is not None else "N/A"
+        ul_med = f"{result['ul_median_ms']:.2f}" if result.get("ul_median_ms") is not None else "N/A"
+        ul_p95 = f"{result['ul_p95_ms']:.2f}" if result.get("ul_p95_ms") is not None else "N/A"
         ul_delta = f"+{result['ul_delta_ms']:.2f} ms" if result.get("ul_delta_ms") is not None else "N/A"
+        ul_srv = result.get("ul_server") or "N/A"
+        caps = result.get("capabilities") or {}
+        cap_line = (
+            f"Capabilities: Web={caps.get('web_browsing', 'N/A')}  |  "
+            f"Calls={caps.get('video_calls', 'N/A')}  |  "
+            f"Streaming={caps.get('video_streaming', 'N/A')}  |  "
+            f"Gaming={caps.get('low_latency_gaming', 'N/A')}"
+        )
         note = f"\n[yellow]{result['offline_note']}[/]" if result.get("offline_note") else ""
         console.print(
             Panel(
-                f"Overall Grade: [bold]{result.get('grade', 'N/A')}[/]  |  Idle RTT: {idle_s}\n"
-                f"Download: [cyan]{dl_s}[/]  (Loaded: {dl_rtt}, Delta: {dl_delta}, Grade: {result.get('dl_grade', 'N/A')})\n"
-                f"Upload:   [green]{ul_s}[/]  (Loaded: {ul_rtt}, Delta: {ul_delta}, Grade: {result.get('ul_grade', 'N/A')}){note}",
+                f"Overall Grade: [bold]{result.get('grade', 'N/A')}[/]  (Direction: {result.get('bloat_direction', 'none')})  |  "
+                f"Idle RTT: {idle_s} (Med: {idle_med} ms, P95: {idle_p95} ms)\n"
+                f"Download: [cyan]{dl_s}[/]  [{dl_srv}]  (Loaded: {dl_rtt}, Med/P95: {dl_med}/{dl_p95} ms, Delta: {dl_delta}, Grade: {result.get('dl_grade', 'N/A')})\n"
+                f"Upload:   [green]{ul_s}[/]  [{ul_srv}]  (Loaded: {ul_rtt}, Med/P95: {ul_med}/{ul_p95} ms, Delta: {ul_delta}, Grade: {result.get('ul_grade', 'N/A')})\n"
+                f"{cap_line}{note}",
                 title=f"[bold cyan]Bufferbloat Result ({clean_target})[/]",
                 border_style="bright_black",
             )

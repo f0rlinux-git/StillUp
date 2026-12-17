@@ -762,16 +762,31 @@ def _bufferbloat_grade(delta_ms: float | None) -> str:
         return "N/A"
     if delta_ms < 5.0:
         return "A+"
-    if delta_ms < 15.0:
-        return "A"
     if delta_ms < 30.0:
-        return "B"
+        return "A"
     if delta_ms < 60.0:
+        return "B"
+    if delta_ms < 200.0:
         return "C"
-    if delta_ms < 150.0:
+    if delta_ms < 400.0:
         return "D"
     return "F"
 
+
+_DOWNLOAD_ENDPOINTS: tuple[tuple[str, str, int, str], ...] = (
+    ("CacheFly CDN", "cachefly.cachefly.net", 443, "/100mb.test"),
+    ("OVH Proof", "proof.ovh.net", 443, "/files/100Mb.dat"),
+    ("Hetzner FSN1", "fsn1-speed.hetzner.com", 443, "/100MB.bin"),
+    ("Hetzner NBG1", "nbg1-speed.hetzner.com", 443, "/100MB.bin"),
+    ("Hetzner HEL1", "hel1-speed.hetzner.com", 443, "/100MB.bin"),
+    ("Cloudflare Speed", "speed.cloudflare.com", 443, "/__down?bytes=25000000"),
+)
+_UPLOAD_ENDPOINTS: tuple[tuple[str, str, int, str, int], ...] = (
+    ("Cloudflare Speed", "speed.cloudflare.com", 443, "/__up", 8 * 1024 * 1024),
+    ("HTTPBin EU", "eu.httpbin.org", 443, "/post", 1 * 1024 * 1024),
+)
+_ENDPOINT_COOLDOWN_LOCK = threading.Lock()
+_ENDPOINT_COOLDOWNS: dict[str, float] = {}
 
 _CLOUDFLARE_DOWN_URL = "https://speed.cloudflare.com/__down?bytes=25000000"
 _CLOUDFLARE_UP_URL = "https://speed.cloudflare.com/__up"
@@ -781,8 +796,103 @@ _CLOUDFLARE_DOWN_PATH = "/__down?bytes=50000000"
 _CLOUDFLARE_UP_PATH = "/__up"
 _DL_CHUNK_BYTES = 262_144
 _UL_CHUNK_BYTES = 65_536
-_UL_PAYLOAD_BYTES = 16 * 1024 * 1024
+_UL_PAYLOAD_BYTES = 8 * 1024 * 1024
 _UPLOAD_CHUNK = b"\x00" * _UL_CHUNK_BYTES
+
+
+def _parse_retry_after(resp: Any, default_sec: float = 300.0) -> float:
+    """Parse HTTP Retry-After seconds header, clamped to 60..3600s."""
+    headers = getattr(resp, "headers", None)
+    raw = headers.get("Retry-After") if headers is not None else None
+    if raw is None and hasattr(resp, "getheader"):
+        raw = resp.getheader("Retry-After")
+    if raw is not None:
+        try:
+            val = float(str(raw).strip())
+            return max(60.0, min(3600.0, val))
+        except (TypeError, ValueError):
+            pass
+    return default_sec
+
+
+def _mark_endpoint_cooldown(host: str, cooldown_sec: float) -> None:
+    """Place an endpoint host on thread-safe monotonic cooldown."""
+    until = time.monotonic() + max(1.0, float(cooldown_sec))
+    with _ENDPOINT_COOLDOWN_LOCK:
+        prev = _ENDPOINT_COOLDOWNS.get(host, 0.0)
+        if until > prev:
+            _ENDPOINT_COOLDOWNS[host] = until
+
+
+def _is_endpoint_cooled_down(host: str) -> bool:
+    """Return True if host is currently in cooldown."""
+    now = time.monotonic()
+    with _ENDPOINT_COOLDOWN_LOCK:
+        until = _ENDPOINT_COOLDOWNS.get(host)
+        if until is None:
+            return False
+        if now >= until:
+            _ENDPOINT_COOLDOWNS.pop(host, None)
+            return False
+        return True
+
+
+def _next_healthy_endpoint_index(pool: Sequence[tuple[Any, ...]], start_idx: int = 0) -> int | None:
+    """Return index of first non-cooled-down endpoint at or after start_idx, or None."""
+    n = len(pool)
+    if n == 0:
+        return None
+    for offset in range(n):
+        idx = (start_idx + offset) % n
+        if not _is_endpoint_cooled_down(pool[idx][1]):
+            return idx
+    return None
+
+
+def _compute_capabilities(
+    grade: str,
+    loaded_rtt_ms: float | None,
+    download_mbps: float | None,
+    upload_mbps: float | None,
+) -> dict[str, str]:
+    """Compute Waveform-aligned connection capability ratings."""
+    dl = download_mbps or 0.0
+    ul = upload_mbps or 0.0
+
+    if grade in ("A+", "A") and loaded_rtt_ms is not None and loaded_rtt_ms <= 60.0:
+        gaming = "good"
+    elif grade in ("A+", "A", "B", "C") and loaded_rtt_ms is not None and loaded_rtt_ms <= 120.0:
+        gaming = "warn"
+    else:
+        gaming = "poor"
+
+    if grade in ("A+", "A", "B") and ul >= 3.0 and dl >= 5.0:
+        video_calls = "good"
+    elif grade in ("A+", "A", "B", "C") and ul >= 1.0 and dl >= 2.0:
+        video_calls = "warn"
+    else:
+        video_calls = "poor"
+
+    if dl >= 25.0 and grade not in ("F", "N/A"):
+        video_streaming = "good"
+    elif dl >= 5.0 and grade != "N/A":
+        video_streaming = "warn"
+    else:
+        video_streaming = "poor"
+
+    if dl >= 5.0 and grade not in ("F", "N/A"):
+        web_browsing = "good"
+    elif dl >= 1.0 and grade != "N/A":
+        web_browsing = "warn"
+    else:
+        web_browsing = "poor"
+
+    return {
+        "web_browsing": web_browsing,
+        "video_calls": video_calls,
+        "video_streaming": video_streaming,
+        "low_latency_gaming": gaming,
+    }
 
 
 def _open_https_connection(
@@ -883,9 +993,9 @@ def run_bufferbloat_test(
     target: str = "1.1.1.1",
     cancel_event: threading.Event | None = None,
     duration_sec: float = 10.0,
-    idle_sec: float = 3.0,
-    dl_streams: int = 12,
-    ul_streams: int = 8,
+    idle_sec: float = 5.0,
+    dl_streams: int = 8,
+    ul_streams: int = 6,
 ) -> Iterator[dict[str, Any]]:
     """Measure idle vs full-saturation Download + Upload latency (bufferbloat)."""
     clean_target = validate_target(target)
@@ -1073,12 +1183,18 @@ def run_bufferbloat_test(
         return
 
     idle_rtt_ms = round(sum(idle_rtts) / len(idle_rtts), 2) if idle_rtts else None
+    idle_median_ms = _compute_percentile(idle_rtts, 50.0)
     idle_p95_ms = _compute_percentile(idle_rtts, 95.0)
+    idle_min_ms = round(min(idle_rtts), 2) if idle_rtts else None
+    idle_max_ms = round(max(idle_rtts), 2) if idle_rtts else None
     idle_jitter_ms = round(calculate_jitter(idle_rtts) or 0.0, 2) if len(idle_rtts) >= 2 else None
+
+    first_dl_idx = _next_healthy_endpoint_index(_DOWNLOAD_ENDPOINTS, 0)
+    initial_dl_ep = _DOWNLOAD_ENDPOINTS[first_dl_idx] if first_dl_idx is not None else _DOWNLOAD_ENDPOINTS[0]
 
     # Best-effort DNS warm-up before download phase
     try:
-        socket.getaddrinfo(_CLOUDFLARE_HOST, _CLOUDFLARE_PORT, type=socket.SOCK_STREAM)
+        socket.getaddrinfo(initial_dl_ep[1], initial_dl_ep[2], type=socket.SOCK_STREAM)
     except OSError:
         pass
 
@@ -1088,13 +1204,16 @@ def run_bufferbloat_test(
         "phase": "download",
         "progress": int((clamped_idle / total_all_sec) * 100),
         "target": clean_target,
+        "server": initial_dl_ep[0],
         "idle_rtt_ms": idle_rtt_ms,
+        "idle_median_ms": idle_median_ms,
         "idle_jitter_ms": idle_jitter_ms,
         "duration_sec": clamped_dur,
     }
 
     n_dl = max(1, int(dl_streams))
     dl_worker_bytes = [0] * n_dl
+    dl_worker_server_bytes: list[dict[str, int]] = [{} for _ in range(n_dl)]
     dl_stop = threading.Event()
     dl_registry = _ConnectionRegistry()
     io_timeout = min(3.5, max(1.5, clamped_dur))
@@ -1103,14 +1222,28 @@ def run_bufferbloat_test(
         buf = bytearray(_DL_CHUNK_BYTES)
         conn: http.client.HTTPSConnection | None = None
         consecutive_errors = 0
+        ep_cursor = first_dl_idx if first_dl_idx is not None else 0
+        current_ep: tuple[str, str, int, str] | None = None
 
         try:
             while not dl_stop.is_set() and not _cancelled():
+                healthy_idx = _next_healthy_endpoint_index(_DOWNLOAD_ENDPOINTS, ep_cursor)
+                if healthy_idx is None:
+                    break
+                if current_ep is None or healthy_idx != ep_cursor:
+                    if conn is not None:
+                        dl_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                    ep_cursor = healthy_idx
+                label, host, port, path = _DOWNLOAD_ENDPOINTS[ep_cursor]
+                current_ep = (label, host, port, path)
+
                 try:
                     if conn is None:
                         conn = _open_https_connection(
-                            _CLOUDFLARE_HOST,
-                            _CLOUDFLARE_PORT,
+                            host,
+                            port,
                             timeout=io_timeout,
                             ssl_context=ssl_ctx,
                             rcvbuf=1024 * 1024,
@@ -1122,15 +1255,31 @@ def run_bufferbloat_test(
 
                     conn.request(
                         "GET",
-                        _CLOUDFLARE_DOWN_PATH,
+                        path,
                         headers={
-                            "Host": _CLOUDFLARE_HOST,
+                            "Host": host,
                             "User-Agent": "StillUp/0.1",
                             "Accept-Encoding": "identity",
                             "Connection": "keep-alive",
                         },
                     )
                     resp = conn.getresponse()
+                    if resp.status == 429:
+                        _mark_endpoint_cooldown(host, _parse_retry_after(resp, default_sec=300.0))
+                        dl_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                        current_ep = None
+                        ep_cursor = (ep_cursor + 1) % len(_DOWNLOAD_ENDPOINTS)
+                        continue
+                    if resp.status in (403, 503):
+                        _mark_endpoint_cooldown(host, 120.0)
+                        dl_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                        current_ep = None
+                        ep_cursor = (ep_cursor + 1) % len(_DOWNLOAD_ENDPOINTS)
+                        continue
                     if not (200 <= resp.status < 300):
                         raise http.client.HTTPException(f"HTTP {resp.status}")
 
@@ -1143,6 +1292,7 @@ def run_bufferbloat_test(
                         if not n:
                             break
                         dl_worker_bytes[idx] += n
+                        dl_worker_server_bytes[idx][label] = dl_worker_server_bytes[idx].get(label, 0) + n
                         consecutive_errors = 0
 
                     if getattr(resp, "will_close", True):
@@ -1154,12 +1304,14 @@ def run_bufferbloat_test(
                         dl_registry.unregister(conn)
                         _force_close_conn(conn)
                         conn = None
+                    current_ep = None
                     if dl_stop.is_set() or _cancelled():
                         break
                     consecutive_errors += 1
-                    if consecutive_errors >= 5:
+                    ep_cursor = (ep_cursor + 1) % len(_DOWNLOAD_ENDPOINTS)
+                    if consecutive_errors >= max(5, len(_DOWNLOAD_ENDPOINTS) * 2):
                         break
-                    dl_stop.wait(min(0.5, 0.12 * consecutive_errors))
+                    dl_stop.wait(min(0.25, 0.05 * consecutive_errors))
         finally:
             if conn is not None:
                 dl_registry.unregister(conn)
@@ -1205,9 +1357,19 @@ def run_bufferbloat_test(
         return
 
     dl_total_bytes = max(dl_total_bytes, sum(dl_worker_bytes))
+    dl_server_totals: dict[str, int] = {}
+    for per_worker in dl_worker_server_bytes:
+        for srv_label, srv_bytes in per_worker.items():
+            dl_server_totals[srv_label] = dl_server_totals.get(srv_label, 0) + srv_bytes
+    dl_server: str | None = max(dl_server_totals, key=lambda k: dl_server_totals[k]) if dl_server_totals else None
+
     download_mbps: float | None = None
     dl_peak_mbps: float | None = None
     dl_loaded_rtt_ms: float | None = None
+    dl_median_ms: float | None = None
+    dl_p95_ms: float | None = None
+    dl_min_ms: float | None = None
+    dl_max_ms: float | None = None
     dl_delta_ms: float | None = None
     dl_grade = "N/A"
     if dl_total_bytes > 0:
@@ -1220,15 +1382,22 @@ def run_bufferbloat_test(
         rtt_pool = dl_steady_rtts if dl_steady_rtts else dl_rtts
         if rtt_pool:
             dl_loaded_rtt_ms = round(sum(rtt_pool) / len(rtt_pool), 2)
+            dl_median_ms = _compute_percentile(rtt_pool, 50.0)
+            dl_p95_ms = _compute_percentile(rtt_pool, 95.0)
+            dl_min_ms = round(min(rtt_pool), 2)
+            dl_max_ms = round(max(rtt_pool), 2)
         if dl_loaded_rtt_ms is not None and idle_rtt_ms is not None:
             dl_delta_ms = round(max(0.0, dl_loaded_rtt_ms - idle_rtt_ms), 2)
             dl_grade = _bufferbloat_grade(dl_delta_ms)
 
-    # Brief interruptible drain so router download queue clears before upload begins
+    # Interruptible drain so router download queue clears before upload begins
     if clamped_dur >= 2.0 and not _cancelled():
-        _sleep_interruptible(0.4)
+        _sleep_interruptible(1.0)
         if _cancelled():
             return
+
+    first_ul_idx = _next_healthy_endpoint_index(_UPLOAD_ENDPOINTS, 0)
+    initial_ul_ep = _UPLOAD_ENDPOINTS[first_ul_idx] if first_ul_idx is not None else _UPLOAD_ENDPOINTS[0]
 
     # --- Phase 3: Upload Saturation ---
     yield {
@@ -1236,6 +1405,8 @@ def run_bufferbloat_test(
         "phase": "upload",
         "progress": int(((clamped_idle + clamped_dur) / total_all_sec) * 100),
         "target": clean_target,
+        "server": initial_ul_ep[0],
+        "dl_server": dl_server,
         "download_mbps": download_mbps,
         "dl_loaded_rtt_ms": dl_loaded_rtt_ms,
         "dl_delta_ms": dl_delta_ms,
@@ -1245,22 +1416,36 @@ def run_bufferbloat_test(
 
     n_ul = max(1, int(ul_streams))
     ul_worker_bytes = [0] * n_ul
+    ul_worker_server_bytes: list[dict[str, int]] = [{} for _ in range(n_ul)]
     ul_stop = threading.Event()
     ul_registry = _ConnectionRegistry()
-    ul_payload_size = _UL_PAYLOAD_BYTES
     ul_view = memoryview(_UPLOAD_CHUNK)
 
     def _ul_worker(idx: int) -> None:
         conn: http.client.HTTPSConnection | None = None
         consecutive_errors = 0
+        ep_cursor = first_ul_idx if first_ul_idx is not None else 0
+        current_ep: tuple[str, str, int, str, int] | None = None
 
         try:
             while not ul_stop.is_set() and not _cancelled():
+                healthy_idx = _next_healthy_endpoint_index(_UPLOAD_ENDPOINTS, ep_cursor)
+                if healthy_idx is None:
+                    break
+                if current_ep is None or healthy_idx != ep_cursor:
+                    if conn is not None:
+                        ul_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                    ep_cursor = healthy_idx
+                label, host, port, path, ul_payload_size = _UPLOAD_ENDPOINTS[ep_cursor]
+                current_ep = (label, host, port, path, ul_payload_size)
+
                 try:
                     if conn is None:
                         conn = _open_https_connection(
-                            _CLOUDFLARE_HOST,
-                            _CLOUDFLARE_PORT,
+                            host,
+                            port,
                             timeout=io_timeout,
                             ssl_context=ssl_ctx,
                         )
@@ -1269,8 +1454,8 @@ def run_bufferbloat_test(
                             conn = None
                             break
 
-                    conn.putrequest("POST", _CLOUDFLARE_UP_PATH, skip_host=True)
-                    conn.putheader("Host", _CLOUDFLARE_HOST)
+                    conn.putrequest("POST", path, skip_host=True)
+                    conn.putheader("Host", host)
                     conn.putheader("User-Agent", "StillUp/0.1")
                     conn.putheader("Content-Type", "application/octet-stream")
                     conn.putheader("Content-Length", str(ul_payload_size))
@@ -1287,6 +1472,7 @@ def run_bufferbloat_test(
                         conn.send(ul_view[:chunk_len])
                         sent += chunk_len
                         ul_worker_bytes[idx] += chunk_len
+                        ul_worker_server_bytes[idx][label] = ul_worker_server_bytes[idx].get(label, 0) + chunk_len
                         consecutive_errors = 0
 
                     if aborted:
@@ -1297,6 +1483,30 @@ def run_bufferbloat_test(
 
                     resp = conn.getresponse()
                     resp.read(1024)
+                    if resp.status == 429:
+                        ul_worker_bytes[idx] = max(0, ul_worker_bytes[idx] - sent)
+                        ul_worker_server_bytes[idx][label] = max(
+                            0, ul_worker_server_bytes[idx].get(label, 0) - sent
+                        )
+                        _mark_endpoint_cooldown(host, _parse_retry_after(resp, default_sec=300.0))
+                        ul_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                        current_ep = None
+                        ep_cursor = (ep_cursor + 1) % len(_UPLOAD_ENDPOINTS)
+                        continue
+                    if resp.status in (403, 503):
+                        ul_worker_bytes[idx] = max(0, ul_worker_bytes[idx] - sent)
+                        ul_worker_server_bytes[idx][label] = max(
+                            0, ul_worker_server_bytes[idx].get(label, 0) - sent
+                        )
+                        _mark_endpoint_cooldown(host, 120.0)
+                        ul_registry.unregister(conn)
+                        _force_close_conn(conn)
+                        conn = None
+                        current_ep = None
+                        ep_cursor = (ep_cursor + 1) % len(_UPLOAD_ENDPOINTS)
+                        continue
                     if not (200 <= resp.status < 300):
                         raise http.client.HTTPException(f"HTTP {resp.status}")
                     if getattr(resp, "will_close", True):
@@ -1308,12 +1518,14 @@ def run_bufferbloat_test(
                         ul_registry.unregister(conn)
                         _force_close_conn(conn)
                         conn = None
+                    current_ep = None
                     if ul_stop.is_set() or _cancelled():
                         break
                     consecutive_errors += 1
-                    if consecutive_errors >= 5:
+                    ep_cursor = (ep_cursor + 1) % len(_UPLOAD_ENDPOINTS)
+                    if consecutive_errors >= max(5, len(_UPLOAD_ENDPOINTS) * 2):
                         break
-                    ul_stop.wait(min(0.5, 0.12 * consecutive_errors))
+                    ul_stop.wait(min(0.25, 0.05 * consecutive_errors))
         finally:
             if conn is not None:
                 ul_registry.unregister(conn)
@@ -1359,9 +1571,20 @@ def run_bufferbloat_test(
         return
 
     ul_total_bytes = max(ul_total_bytes, sum(ul_worker_bytes))
+    ul_server_totals: dict[str, int] = {}
+    for per_worker in ul_worker_server_bytes:
+        for srv_label, srv_bytes in per_worker.items():
+            if srv_bytes > 0:
+                ul_server_totals[srv_label] = ul_server_totals.get(srv_label, 0) + srv_bytes
+    ul_server: str | None = max(ul_server_totals, key=lambda k: ul_server_totals[k]) if ul_server_totals else None
+
     upload_mbps: float | None = None
     ul_peak_mbps: float | None = None
     ul_loaded_rtt_ms: float | None = None
+    ul_median_ms: float | None = None
+    ul_p95_ms: float | None = None
+    ul_min_ms: float | None = None
+    ul_max_ms: float | None = None
     ul_delta_ms: float | None = None
     ul_grade = "N/A"
     if ul_total_bytes > 0:
@@ -1374,6 +1597,10 @@ def run_bufferbloat_test(
         rtt_pool = ul_steady_rtts if ul_steady_rtts else ul_rtts
         if rtt_pool:
             ul_loaded_rtt_ms = round(sum(rtt_pool) / len(rtt_pool), 2)
+            ul_median_ms = _compute_percentile(rtt_pool, 50.0)
+            ul_p95_ms = _compute_percentile(rtt_pool, 95.0)
+            ul_min_ms = round(min(rtt_pool), 2)
+            ul_max_ms = round(max(rtt_pool), 2)
         if ul_loaded_rtt_ms is not None and idle_rtt_ms is not None:
             ul_delta_ms = round(max(0.0, ul_loaded_rtt_ms - idle_rtt_ms), 2)
             ul_grade = _bufferbloat_grade(ul_delta_ms)
@@ -1381,7 +1608,11 @@ def run_bufferbloat_test(
     # --- Phase 4: Summary ---
     offline_note: str | None = None
     if dl_total_bytes <= 0 and ul_total_bytes <= 0:
-        offline_note = "Offline or Cloudflare speed endpoints unreachable; throughput unavailable."
+        offline_note = "Offline or speed test endpoints unreachable; download and upload throughput unavailable."
+    elif dl_total_bytes <= 0:
+        offline_note = "Download speed endpoints unreachable or rate-limited; download throughput unavailable."
+    elif ul_total_bytes <= 0:
+        offline_note = "Upload speed endpoints unreachable or rate-limited; upload throughput unavailable."
 
     loaded_candidates = [v for v in (dl_loaded_rtt_ms, ul_loaded_rtt_ms) if v is not None]
     delta_candidates = [v for v in (dl_delta_ms, ul_delta_ms) if v is not None]
@@ -1389,26 +1620,54 @@ def run_bufferbloat_test(
     delta_ms = max(delta_candidates) if delta_candidates else None
     grade = _bufferbloat_grade(delta_ms) if delta_ms is not None else "N/A"
 
+    dl_bloated = dl_delta_ms is not None and dl_delta_ms >= 30.0
+    ul_bloated = ul_delta_ms is not None and ul_delta_ms >= 30.0
+    if dl_bloated and ul_bloated:
+        bloat_direction = "both"
+    elif dl_bloated:
+        bloat_direction = "download"
+    elif ul_bloated:
+        bloat_direction = "upload"
+    else:
+        bloat_direction = "none"
+
+    capabilities = _compute_capabilities(grade, loaded_rtt_ms, download_mbps, upload_mbps)
+
     yield {
         "event": "done",
         "target": clean_target,
         "duration_sec": clamped_dur,
         "idle_rtt_ms": idle_rtt_ms,
+        "idle_median_ms": idle_median_ms,
         "idle_p95_ms": idle_p95_ms,
+        "idle_min_ms": idle_min_ms,
+        "idle_max_ms": idle_max_ms,
         "idle_jitter_ms": idle_jitter_ms,
         "loaded_rtt_ms": loaded_rtt_ms,
         "delta_ms": delta_ms,
         "grade": grade,
+        "bloat_direction": bloat_direction,
+        "capabilities": capabilities,
         "download_mbps": download_mbps,
         "dl_peak_mbps": dl_peak_mbps,
         "dl_loaded_rtt_ms": dl_loaded_rtt_ms,
+        "dl_median_ms": dl_median_ms,
+        "dl_p95_ms": dl_p95_ms,
+        "dl_min_ms": dl_min_ms,
+        "dl_max_ms": dl_max_ms,
         "dl_delta_ms": dl_delta_ms,
         "dl_grade": dl_grade,
+        "dl_server": dl_server,
         "upload_mbps": upload_mbps,
         "ul_peak_mbps": ul_peak_mbps,
         "ul_loaded_rtt_ms": ul_loaded_rtt_ms,
+        "ul_median_ms": ul_median_ms,
+        "ul_p95_ms": ul_p95_ms,
+        "ul_min_ms": ul_min_ms,
+        "ul_max_ms": ul_max_ms,
         "ul_delta_ms": ul_delta_ms,
         "ul_grade": ul_grade,
+        "ul_server": ul_server,
         "offline_note": offline_note,
     }
 

@@ -89,7 +89,7 @@
       diag_mtr_empty: "Click \"Run MTR\" to start continuous hop analysis.",
       mtr_running: "Running MTR...",
       mtr_cycle: "Cycle",
-      diag_bb_title: "Bufferbloat Test",
+      diag_bb_title: "StillUp Bufferbloat Test",
       diag_bb_sub: "Full-saturation Download + Upload stress test to detect router queue bloat",
       bb_duration: "Duration",
       bb_phase_idle: "Idle",
@@ -103,6 +103,17 @@
       bb_upload_mbps: "Upload Load",
       bb_running: "Testing...",
       bb_chart_waiting: "Run Bufferbloat to chart live RTT under Download & Upload load...",
+      bb_cap_web: "Web Browsing",
+      bb_cap_calls: "Video Calls",
+      bb_cap_stream: "4K Streaming",
+      bb_cap_gaming: "Low-Latency Gaming",
+      bb_state_good: "Good",
+      bb_state_warn: "Fair",
+      bb_state_poor: "Poor",
+      bb_verdict_none: "Minimal bufferbloat detected — your connection stays responsive under full load.",
+      bb_verdict_download: "Download bufferbloat detected (Grade {grade}) — enable SQM (CAKE / fq_codel) on your router's download queue.",
+      bb_verdict_upload: "Upload bufferbloat detected (Grade {grade}) — enable SQM (CAKE / fq_codel) on upstream traffic to protect calls & gaming.",
+      bb_verdict_both: "Bidirectional bufferbloat detected (Grade {grade}) — enable SQM (CAKE / fq_codel) on both download and upload queues.",
       filter_all: "All",
       opt_all_categories: "All Categories",
       ph_search_logs: "Search logs...",
@@ -401,7 +412,7 @@
       diag_mtr_empty: "Sürekli adım analizi için \"MTR Başlat\" butonuna tıklayın.",
       mtr_running: "MTR çalışıyor...",
       mtr_cycle: "Döngü",
-      diag_bb_title: "Bufferbloat Testi",
+      diag_bb_title: "StillUp Bufferbloat Testi",
       diag_bb_sub: "Yönlendirici kuyruk şişmesini tespit etmek için tam kapasite İndirme + Yükleme stres testi",
       bb_duration: "Süre",
       bb_phase_idle: "Boşta",
@@ -415,6 +426,17 @@
       bb_upload_mbps: "Yükleme Yükü",
       bb_running: "Test ediliyor...",
       bb_chart_waiting: "İndirme ve Yükleme altında canlı RTT grafiği için testi başlatın...",
+      bb_cap_web: "Web Gezinme",
+      bb_cap_calls: "Görüntülü Görüşme",
+      bb_cap_stream: "4K Yayın",
+      bb_cap_gaming: "Düşük Gecikmeli Oyun",
+      bb_state_good: "İyi",
+      bb_state_warn: "Orta",
+      bb_state_poor: "Zayıf",
+      bb_verdict_none: "Minimal bufferbloat tespit edildi — bağlantınız tam yük altında bile akıcı kalıyor.",
+      bb_verdict_download: "İndirme yönünde bufferbloat tespit edildi (Not {grade}) — yönlendiricinizde indirme kuyruğu için SQM (CAKE / fq_codel) etkinleştirin.",
+      bb_verdict_upload: "Yükleme yönünde bufferbloat tespit edildi (Not {grade}) — görüntülü arama ve oyun için yükleme yönünde SQM (CAKE / fq_codel) etkinleştirin.",
+      bb_verdict_both: "Çift yönlü bufferbloat tespit edildi (Not {grade}) — hem indirme hem yükleme kuyrukları için SQM (CAKE / fq_codel) etkinleştirin.",
       filter_all: "Tümü",
       opt_all_categories: "Tüm Kategoriler",
       ph_search_logs: "Loglarda ara...",
@@ -2687,6 +2709,64 @@
     }
   }
 
+  function formatMedP95(medVal, p95Val) {
+    const medStr = medVal !== null && medVal !== undefined ? `${Number(medVal).toFixed(1)} ms` : "—";
+    const p95Str = p95Val !== null && p95Val !== undefined ? `${Number(p95Val).toFixed(1)} ms` : "—";
+    return `Med: ${medStr} • P95: ${p95Str}`;
+  }
+
+  function applyBbCapabilities(caps) {
+    const mapping = [
+      ["bb-cap-web", caps && caps.web_browsing],
+      ["bb-cap-calls", caps && caps.video_calls],
+      ["bb-cap-stream", caps && caps.video_streaming],
+      ["bb-cap-gaming", caps && caps.low_latency_gaming],
+    ];
+    for (const [id, status] of mapping) {
+      const el = $(id);
+      if (!el) continue;
+      el.classList.remove("is-good", "is-warn", "is-poor");
+      const stateEl = el.querySelector(".bb-cap-state");
+      if (status === "good") {
+        el.classList.add("is-good");
+        if (stateEl) stateEl.textContent = t("bb_state_good");
+      } else if (status === "warn") {
+        el.classList.add("is-warn");
+        if (stateEl) stateEl.textContent = t("bb_state_warn");
+      } else if (status === "poor") {
+        el.classList.add("is-poor");
+        if (stateEl) stateEl.textContent = t("bb_state_poor");
+      } else if (stateEl) {
+        stateEl.textContent = "—";
+      }
+    }
+  }
+
+  function applyBbVerdict(direction, grade) {
+    const verdictEl = $("bb-verdict");
+    if (!verdictEl) return;
+    if (!grade && !direction) {
+      verdictEl.textContent = "";
+      verdictEl.className = "bb-verdict";
+      verdictEl.hidden = true;
+      return;
+    }
+    const g = String(grade || "—").toUpperCase();
+    const dir = String(direction || "none").toLowerCase();
+    let key = "bb_verdict_none";
+    if (dir === "download") key = "bb_verdict_download";
+    else if (dir === "upload") key = "bb_verdict_upload";
+    else if (dir === "both") key = "bb_verdict_both";
+    else if (g !== "A+" && g !== "A" && g !== "—") key = "bb_verdict_both";
+
+    verdictEl.textContent = t(key).replace("{grade}", g);
+    let tone = "is-good";
+    if (g.startsWith("D") || g.startsWith("F")) tone = "is-poor";
+    else if (g.startsWith("B") || g.startsWith("C")) tone = "is-warn";
+    verdictEl.className = `bb-verdict ${tone}`;
+    verdictEl.hidden = false;
+  }
+
   function applyBufferbloatData(d) {
     if (d.progress !== undefined || d.progress_pct !== undefined) {
       setBbProgress(d.progress_pct ?? d.progress);
@@ -2702,6 +2782,16 @@
       $("bb-idle-jitter").textContent =
         d.idle_jitter_ms !== null ? `Jitter: ${Number(d.idle_jitter_ms).toFixed(2)} ms` : "Jitter: —";
     }
+    if (d.idle_median_ms !== undefined || d.idle_p95_ms !== undefined) {
+      $("bb-idle-stats").textContent = formatMedP95(d.idle_median_ms, d.idle_p95_ms);
+    }
+    if (d.dl_server !== undefined) {
+      const dlSrvEl = $("bb-dl-server");
+      if (dlSrvEl) {
+        dlSrvEl.textContent = d.dl_server || "";
+        dlSrvEl.hidden = !d.dl_server;
+      }
+    }
     if (d.download_mbps !== undefined) {
       const peakStr = d.dl_peak_mbps ? ` (Peak ${Number(d.dl_peak_mbps).toFixed(1)})` : "";
       $("bb-download-mbps").textContent =
@@ -2712,6 +2802,16 @@
       const dStr = d.dl_delta_ms !== null && d.dl_delta_ms !== undefined ? `+${Number(d.dl_delta_ms).toFixed(1)} ms` : "—";
       const gStr = d.dl_grade ? ` (${d.dl_grade})` : "";
       $("bb-dl-latency").textContent = `RTT: ${rStr} • Δ ${dStr}${gStr}`;
+    }
+    if (d.dl_median_ms !== undefined || d.dl_p95_ms !== undefined) {
+      $("bb-dl-stats").textContent = formatMedP95(d.dl_median_ms, d.dl_p95_ms);
+    }
+    if (d.ul_server !== undefined) {
+      const ulSrvEl = $("bb-ul-server");
+      if (ulSrvEl) {
+        ulSrvEl.textContent = d.ul_server || "";
+        ulSrvEl.hidden = !d.ul_server;
+      }
     }
     if (d.upload_mbps !== undefined) {
       const peakStr = d.ul_peak_mbps ? ` (Peak ${Number(d.ul_peak_mbps).toFixed(1)})` : "";
@@ -2724,10 +2824,19 @@
       const gStr = d.ul_grade ? ` (${d.ul_grade})` : "";
       $("bb-ul-latency").textContent = `RTT: ${rStr} • Δ ${dStr}${gStr}`;
     }
+    if (d.ul_median_ms !== undefined || d.ul_p95_ms !== undefined) {
+      $("bb-ul-stats").textContent = formatMedP95(d.ul_median_ms, d.ul_p95_ms);
+    }
     if (d.grade !== undefined) {
       const badge = $("diag-bb-grade");
       badge.textContent = d.grade || "—";
       badge.className = gradeBadgeClass(d.grade);
+    }
+    if (d.capabilities !== undefined) {
+      applyBbCapabilities(d.capabilities);
+    }
+    if (d.bloat_direction !== undefined || d.grade !== undefined) {
+      applyBbVerdict(d.bloat_direction, d.grade);
     }
     const noteEl = $("bb-offline-note");
     if (d.offline_note) {
@@ -2759,12 +2868,21 @@
     state.diagBbIdleRtt = null;
     $("bb-idle-rtt").textContent = "—";
     $("bb-idle-jitter").textContent = "Jitter: —";
+    $("bb-idle-stats").textContent = "Med: — • P95: —";
     $("bb-download-mbps").textContent = "—";
     $("bb-dl-latency").textContent = "RTT: — • Δ —";
+    $("bb-dl-stats").textContent = "Med: — • P95: —";
+    $("bb-dl-server").textContent = "";
+    $("bb-dl-server").hidden = true;
     $("bb-upload-mbps").textContent = "—";
     $("bb-ul-latency").textContent = "RTT: — • Δ —";
+    $("bb-ul-stats").textContent = "Med: — • P95: —";
+    $("bb-ul-server").textContent = "";
+    $("bb-ul-server").hidden = true;
     $("diag-bb-grade").textContent = "—";
     $("diag-bb-grade").className = "bb-grade-badge mono";
+    applyBbCapabilities(null);
+    applyBbVerdict(null, null);
     $("bb-offline-note").hidden = true;
     $("btn-run-bb").hidden = true;
     $("btn-stop-bb").hidden = false;

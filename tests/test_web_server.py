@@ -383,7 +383,7 @@ def test_phase1_interface_bootstrap_and_diag_sse(test_env, monkeypatch) -> None:
             ],
         }
 
-    def _fake_bufferbloat(target: str = "1.1.1.1", cancel_event=None, duration_sec: float = 10.0):
+    def _fake_bufferbloat(target: str = "1.1.1.1", cancel_event=None, duration_sec: float = 10.0, idle_sec: float = 5.0):
         yield {"event": "phase", "phase": "idle", "progress": 10, "target": target, "duration_sec": duration_sec}
         yield {"event": "sample", "phase": "download", "elapsed_sec": 0.5, "total_sec": duration_sec, "progress_pct": 50, "rtt_ms": 18.0, "dl_mbps": 95.4, "ul_mbps": 0.0}
         yield {
@@ -391,12 +391,23 @@ def test_phase1_interface_bootstrap_and_diag_sse(test_env, monkeypatch) -> None:
             "target": target,
             "duration_sec": duration_sec,
             "idle_rtt_ms": 12.0,
+            "idle_median_ms": 12.0,
+            "idle_p95_ms": 14.0,
             "loaded_rtt_ms": 20.0,
             "delta_ms": 8.0,
             "download_mbps": 95.4,
             "upload_mbps": 24.2,
             "dl_grade": "A",
             "ul_grade": "A",
+            "dl_server": "CacheFly CDN",
+            "ul_server": "Cloudflare Speed",
+            "bloat_direction": "none",
+            "capabilities": {
+                "web_browsing": "good",
+                "video_calls": "good",
+                "video_streaming": "good",
+                "low_latency_gaming": "good",
+            },
             "grade": "A",
             "offline_note": None,
         }

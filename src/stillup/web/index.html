@@ -20,7 +20,7 @@
           <img class="brand-logo" src="/static/logo.png" alt="StillUp" width="30" height="30">
           <div class="brand-text">
             <span class="brand-name">StillUp</span>
-            <span class="brand-version" id="app-version">v0.2.0</span>
+            <span class="brand-version" id="app-version">v0.2.1</span>
           </div>
         </div>
         <button type="button" class="icon-btn sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar navigation" aria-expanded="true">
@@ -581,16 +581,17 @@
             <article class="card">
               <div class="card-header">
                 <div>
-                  <h2 class="card-title" data-i18n="diag_bb_title">Bufferbloat Test</h2>
+                  <h2 class="card-title" data-i18n="diag_bb_title">StillUp Bufferbloat Test</h2>
                   <p class="card-subtitle" data-i18n="diag_bb_sub">Full-saturation Download + Upload stress test to detect router queue bloat</p>
                 </div>
                 <div class="card-controls">
                   <label class="field-inline">
                     <span data-i18n="bb_duration">Duration</span>
                     <select class="input-select mono" id="diag-bb-duration">
-                      <option value="5">5s</option>
-                      <option value="10" selected>10s</option>
-                      <option value="15">15s</option>
+                      <option value="5">5s (~16s)</option>
+                      <option value="10" selected>10s (~26s)</option>
+                      <option value="15">15s (~36s)</option>
+                      <option value="20">20s (~46s)</option>
                     </select>
                   </label>
                   <button type="button" class="btn btn-sm btn-accent" id="btn-run-bb" data-i18n="btn_run_bb">Run Bufferbloat</button>
@@ -621,22 +622,58 @@
                 </div>
                 <div class="bb-metrics-grid bb-metrics-grid-3">
                   <div class="bb-metric">
-                    <span class="bb-metric-label" data-i18n="bb_idle_rtt">Idle Baseline</span>
+                    <div class="bb-metric-head">
+                      <span class="bb-metric-label" data-i18n="bb_idle_rtt">Idle Baseline</span>
+                    </div>
                     <span class="bb-metric-val mono" id="bb-idle-rtt">—</span>
                     <span class="bb-metric-sub mono" id="bb-idle-jitter">Jitter: —</span>
+                    <span class="bb-metric-sub mono" id="bb-idle-stats">Med: — • P95: —</span>
                   </div>
                   <div class="bb-metric">
-                    <span class="bb-metric-label" data-i18n="bb_download_mbps">Download Load</span>
+                    <div class="bb-metric-head">
+                      <span class="bb-metric-label" data-i18n="bb_download_mbps">Download Load</span>
+                      <span class="bb-server-pill mono" id="bb-dl-server" hidden></span>
+                    </div>
                     <span class="bb-metric-val mono accent-info" id="bb-download-mbps">—</span>
                     <span class="bb-metric-sub mono" id="bb-dl-latency">RTT: — • Δ —</span>
+                    <span class="bb-metric-sub mono" id="bb-dl-stats">Med: — • P95: —</span>
                   </div>
                   <div class="bb-metric">
-                    <span class="bb-metric-label" data-i18n="bb_upload_mbps">Upload Load</span>
+                    <div class="bb-metric-head">
+                      <span class="bb-metric-label" data-i18n="bb_upload_mbps">Upload Load</span>
+                      <span class="bb-server-pill mono" id="bb-ul-server" hidden></span>
+                    </div>
                     <span class="bb-metric-val mono accent-ok" id="bb-upload-mbps">—</span>
                     <span class="bb-metric-sub mono" id="bb-ul-latency">RTT: — • Δ —</span>
+                    <span class="bb-metric-sub mono" id="bb-ul-stats">Med: — • P95: —</span>
                   </div>
                 </div>
               </div>
+
+              <div class="bb-capabilities" id="bb-capabilities">
+                <div class="bb-cap-pill" id="bb-cap-web">
+                  <span class="bb-cap-dot" aria-hidden="true"></span>
+                  <span class="bb-cap-label" data-i18n="bb_cap_web">Web Browsing</span>
+                  <span class="bb-cap-state mono">—</span>
+                </div>
+                <div class="bb-cap-pill" id="bb-cap-calls">
+                  <span class="bb-cap-dot" aria-hidden="true"></span>
+                  <span class="bb-cap-label" data-i18n="bb_cap_calls">Video Calls</span>
+                  <span class="bb-cap-state mono">—</span>
+                </div>
+                <div class="bb-cap-pill" id="bb-cap-stream">
+                  <span class="bb-cap-dot" aria-hidden="true"></span>
+                  <span class="bb-cap-label" data-i18n="bb_cap_stream">4K Streaming</span>
+                  <span class="bb-cap-state mono">—</span>
+                </div>
+                <div class="bb-cap-pill" id="bb-cap-gaming">
+                  <span class="bb-cap-dot" aria-hidden="true"></span>
+                  <span class="bb-cap-label" data-i18n="bb_cap_gaming">Low-Latency Gaming</span>
+                  <span class="bb-cap-state mono">—</span>
+                </div>
+              </div>
+
+              <div class="bb-verdict" id="bb-verdict" hidden></div>
 
               <div class="canvas-wrap canvas-wrap-sm">
                 <canvas id="diag-bb-chart" aria-label="Live Bufferbloat RTT and throughput chart" role="img"></canvas>
@@ -1222,7 +1259,7 @@
       <!-- Bottom Author Signature Footer -->
       <footer class="app-footer">
         <div class="footer-left mono">
-          <span id="footer-version">StillUp v0.2.0</span>
+          <span id="footer-version">StillUp v0.2.1</span>
           <span aria-hidden="true">•</span>
           <span>MIT License</span>
         </div>

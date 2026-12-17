@@ -177,23 +177,45 @@ def test_run_bufferbloat_test_online_and_offline_fallback(monkeypatch) -> None:
 
     monkeypatch.setattr(diagnostics, "_probe_once_async", _fake_probe)
     monkeypatch.setattr(diagnostics, "_open_https_connection", _fake_open_conn)
+    diagnostics._ENDPOINT_COOLDOWNS.clear()
 
     events = list(diagnostics.run_bufferbloat_test("1.1.1.1", duration_sec=0.4, idle_sec=0.3, dl_streams=2, ul_streams=2))
     assert any(e["event"] == "sample" for e in events)
     done = events[-1]
     assert done["event"] == "done"
     assert done["idle_rtt_ms"] == 10.0
+    assert done["idle_median_ms"] == 10.0
+    assert done["idle_p95_ms"] == 10.0
+    assert done["idle_min_ms"] == 10.0
+    assert done["idle_max_ms"] == 10.0
     assert done["loaded_rtt_ms"] == 25.0
     assert done["delta_ms"] == 15.0
-    assert done["grade"] == "B"
-    assert done["dl_grade"] == "B"
-    assert done["ul_grade"] == "B"
+    assert done["grade"] == "A"
+    assert done["dl_grade"] == "A"
+    assert done["ul_grade"] == "A"
+    assert done["bloat_direction"] == "none"
+    assert done["dl_server"] == "CacheFly CDN"
+    assert done["ul_server"] == "Cloudflare Speed"
     assert done["download_mbps"] is not None and done["download_mbps"] > 0
     assert done["upload_mbps"] is not None and done["upload_mbps"] > 0
     assert done["dl_loaded_rtt_ms"] == 25.0
+    assert done["dl_median_ms"] == 25.0
+    assert done["dl_p95_ms"] == 25.0
+    assert done["dl_min_ms"] == 25.0
+    assert done["dl_max_ms"] == 25.0
     assert done["ul_loaded_rtt_ms"] == 25.0
+    assert done["ul_median_ms"] == 25.0
+    assert done["ul_p95_ms"] == 25.0
+    assert done["ul_min_ms"] == 25.0
+    assert done["ul_max_ms"] == 25.0
     assert done["dl_delta_ms"] == 15.0
     assert done["ul_delta_ms"] == 15.0
+    assert set(done["capabilities"].keys()) == {
+        "web_browsing",
+        "video_calls",
+        "video_streaming",
+        "low_latency_gaming",
+    }
     assert done["offline_note"] is None
 
     # Offline fallback
@@ -340,6 +362,147 @@ def test_run_bufferbloat_cancel_unblocks_stalled_socket(monkeypatch) -> None:
 
     assert elapsed < 1.5
     assert all(e["event"] != "done" for e in events)
+
+
+def test_bufferbloat_grade_waveform_thresholds() -> None:
+    from stillup import diagnostics
+
+    assert diagnostics._bufferbloat_grade(None) == "N/A"
+    assert diagnostics._bufferbloat_grade(0.0) == "A+"
+    assert diagnostics._bufferbloat_grade(4.99) == "A+"
+    assert diagnostics._bufferbloat_grade(5.0) == "A"
+    assert diagnostics._bufferbloat_grade(29.99) == "A"
+    assert diagnostics._bufferbloat_grade(30.0) == "B"
+    assert diagnostics._bufferbloat_grade(59.99) == "B"
+    assert diagnostics._bufferbloat_grade(60.0) == "C"
+    assert diagnostics._bufferbloat_grade(199.99) == "C"
+    assert diagnostics._bufferbloat_grade(200.0) == "D"
+    assert diagnostics._bufferbloat_grade(399.99) == "D"
+    assert diagnostics._bufferbloat_grade(400.0) == "F"
+
+
+def test_run_bufferbloat_429_cooldown_and_mirror_failover(monkeypatch) -> None:
+    import time
+    from stillup import diagnostics
+
+    diagnostics._ENDPOINT_COOLDOWNS.clear()
+    seen_hosts: list[str] = []
+
+    async def _fake_probe(target: str, timeout_sec: float, use_tcp: list[bool]) -> float | None:
+        return 14.0
+
+    class _FailoverResp:
+        def __init__(self, status: int, is_post: bool = False, retry_after: str | None = None) -> None:
+            self.status = status
+            self.will_close = False
+            self._remaining = 0 if is_post else 150_000
+            self.headers = {"Retry-After": retry_after} if retry_after is not None else {}
+
+        def getheader(self, name: str, default=None):
+            return self.headers.get(name, default)
+
+        def readinto(self, buf: bytearray) -> int:
+            if self._remaining <= 0:
+                return 0
+            time.sleep(0.002)
+            n = min(len(buf), self._remaining)
+            buf[:n] = b"x" * n
+            self._remaining -= n
+            return n
+
+        def read(self, size: int = -1) -> bytes:
+            return b""
+
+    class _FailoverConn:
+        def __init__(self, host: str) -> None:
+            self.sock = None
+            self._host = host
+            self._is_post = False
+
+        def request(self, method: str, path: str, headers=None) -> None:
+            self._is_post = method == "POST"
+
+        def putrequest(self, method: str, path: str, skip_host: bool = False) -> None:
+            self._is_post = method == "POST"
+
+        def putheader(self, key: str, value: str) -> None:
+            pass
+
+        def endheaders(self) -> None:
+            pass
+
+        def send(self, data) -> None:
+            time.sleep(0.001)
+
+        def getresponse(self) -> _FailoverResp:
+            if self._host == "cachefly.cachefly.net":
+                return _FailoverResp(429, is_post=False, retry_after="120")
+            if self._host == "speed.cloudflare.com" and self._is_post:
+                return _FailoverResp(429, is_post=True)
+            return _FailoverResp(200, is_post=self._is_post)
+
+        def close(self) -> None:
+            pass
+
+    def _open_conn(host, port, timeout, ssl_context, rcvbuf=None, sndbuf=None):
+        seen_hosts.append(host)
+        return _FailoverConn(host)
+
+    monkeypatch.setattr(diagnostics, "_probe_once_async", _fake_probe)
+    monkeypatch.setattr(diagnostics, "_open_https_connection", _open_conn)
+
+    try:
+        # Run 1: hits 429 on CacheFly DL and Cloudflare UL, fails over immediately to OVH Proof + HTTPBin EU
+        run1 = list(diagnostics.run_bufferbloat_test("1.1.1.1", duration_sec=0.4, idle_sec=0.2, dl_streams=2, ul_streams=2))
+        done1 = run1[-1]
+        assert done1["event"] == "done"
+        assert done1["download_mbps"] is not None and done1["download_mbps"] > 0
+        assert done1["upload_mbps"] is not None and done1["upload_mbps"] > 0
+        assert done1["dl_server"] == "OVH Proof"
+        assert done1["ul_server"] == "HTTPBin EU"
+        assert done1["offline_note"] is None
+        assert diagnostics._is_endpoint_cooled_down("cachefly.cachefly.net")
+        assert diagnostics._is_endpoint_cooled_down("speed.cloudflare.com")
+
+        # Run 2: skips cooled-down hosts completely without even attempting them
+        seen_hosts.clear()
+        run2 = list(diagnostics.run_bufferbloat_test("1.1.1.1", duration_sec=0.4, idle_sec=0.2, dl_streams=2, ul_streams=2))
+        done2 = run2[-1]
+        assert done2["event"] == "done"
+        assert "cachefly.cachefly.net" not in seen_hosts
+        assert "speed.cloudflare.com" not in seen_hosts
+        assert done2["download_mbps"] is not None and done2["download_mbps"] > 0
+        assert done2["upload_mbps"] is not None and done2["upload_mbps"] > 0
+        assert done2["dl_server"] == "OVH Proof"
+        assert done2["ul_server"] == "HTTPBin EU"
+    finally:
+        diagnostics._ENDPOINT_COOLDOWNS.clear()
+
+
+def test_compute_capabilities_and_bloat_direction() -> None:
+    from stillup import diagnostics
+
+    caps_good = diagnostics._compute_capabilities("A+", 25.0, 100.0, 20.0)
+    assert caps_good == {
+        "web_browsing": "good",
+        "video_calls": "good",
+        "video_streaming": "good",
+        "low_latency_gaming": "good",
+    }
+
+    caps_warn = diagnostics._compute_capabilities("C", 95.0, 10.0, 2.0)
+    assert caps_warn["low_latency_gaming"] == "warn"
+    assert caps_warn["video_calls"] == "warn"
+    assert caps_warn["video_streaming"] == "warn"
+    assert caps_warn["web_browsing"] == "good"
+
+    caps_poor = diagnostics._compute_capabilities("F", 500.0, 0.5, 0.2)
+    assert caps_poor == {
+        "web_browsing": "poor",
+        "video_calls": "poor",
+        "video_streaming": "poor",
+        "low_latency_gaming": "poor",
+    }
 
 
 def test_resolve_target_ip_prefers_ipv4_with_ipv6_fallback(monkeypatch) -> None:

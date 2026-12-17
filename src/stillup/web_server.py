@@ -1254,14 +1254,20 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
     def _handle_diag_bufferbloat(self, qs: dict[str, list[str]]) -> None:
         raw_target = (qs.get("target") or ["1.1.1.1"])[0]
         target = validate_target(raw_target)
-        duration = max(3.0, min(20.0, float((qs.get("duration") or ["10.0"])[0])))
+        duration = max(3.0, min(25.0, float((qs.get("duration") or ["10.0"])[0])))
+        idle_sec = 5.0 if duration >= 5.0 else max(1.0, round(duration * 0.5, 2))
 
         self._begin_sse_headers(keep_alive=False)
-        self._write_sse_event("start", {"target": target, "duration_sec": duration})
+        self._write_sse_event("start", {"target": target, "duration_sec": duration, "idle_sec": idle_sec})
 
         cancel_ev = threading.Event()
         try:
-            for item in run_bufferbloat_test(target=target, cancel_event=cancel_ev, duration_sec=duration):
+            for item in run_bufferbloat_test(
+                target=target,
+                cancel_event=cancel_ev,
+                duration_sec=duration,
+                idle_sec=idle_sec,
+            ):
                 ev_type = item.get("event", "phase")
                 payload = {k: v for k, v in item.items() if k != "event"}
                 if ev_type == "done":

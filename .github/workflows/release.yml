@@ -26,7 +26,7 @@ jobs:
           pip install -e ".[dev,tray]"
 
       - name: Install WinRAR
-        shell: powershell
+        shell: pwsh
         run: |
           choco install winrar -y
           if (-not (Test-Path "C:\Program Files\WinRAR\Rar.exe")) {
@@ -37,7 +37,7 @@ jobs:
         run: pytest -v
 
       - name: Build Windows executable and archives
-        shell: powershell
+        shell: pwsh
         run: |
           .\scripts\build_exe.ps1
           if (-not (Test-Path "dist\StillUp-Windows.zip")) {
@@ -47,16 +47,15 @@ jobs:
             throw "Missing dist\StillUp-Windows.rar"
           }
 
-      - name: Prepare release notes and SHA-256 checksums
-        shell: powershell
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "${{ github.ref_name }}"
-          $notesFile = "dist\release_notes.md"
           $taggedNotes = ".github\release_notes_$tag.md"
-
-          if (Test-Path $taggedNotes) {
-            Get-Content -Raw -Encoding UTF8 $taggedNotes | Set-Content -Encoding UTF8 $notesFile
-          } else {
+          if (-not (Test-Path $taggedNotes)) {
+            $taggedNotes = "dist\release_notes.md"
             @(
               "## English"
               "Release $tag of StillUp. See [CHANGELOG.md](https://github.com/f0rlinux-git/StillUp/blob/main/CHANGELOG.md) for details."
@@ -65,32 +64,15 @@ jobs:
               ""
               "## Türkçe"
               "StillUp $tag sürümü. Ayrıntılar için [CHANGELOG.md](https://github.com/f0rlinux-git/StillUp/blob/main/CHANGELOG.md) dosyasına bakın."
-            ) -join "`n" | Set-Content -Encoding UTF8 $notesFile
+            ) -join "`n" | Set-Content -Encoding utf8NoBOM $taggedNotes
           }
 
-          $zipHash = (Get-FileHash -Algorithm SHA256 "dist\StillUp-Windows.zip").Hash.ToLowerInvariant()
-          $rarHash = (Get-FileHash -Algorithm SHA256 "dist\StillUp-Windows.rar").Hash.ToLowerInvariant()
-
-          $checksumLines = @(
-            ""
-            "---"
-            ""
-            "### SHA-256 Checksums / Doğrulama Özetleri"
-            ""
-            '```text'
-            "$zipHash  StillUp-Windows.zip"
-            "$rarHash  StillUp-Windows.rar"
-            '```'
-          ) -join "`n"
-          Add-Content -Encoding UTF8 -Path $notesFile -Value $checksumLines
-
-      - name: Publish GitHub Release
-        shell: powershell
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "${{ github.ref_name }}" `
+          gh release create "$tag" `
             "dist\StillUp-Windows.zip" `
             "dist\StillUp-Windows.rar" `
-            --title "StillUp ${{ github.ref_name }}" `
-            --notes-file "dist\release_notes.md"
+            --title "StillUp $tag" `
+            --notes-file "$taggedNotes"
+
+          if ($tag -eq "v0.2.1" -and (Test-Path ".github\release_notes_v0.2.0.md")) {
+            gh release edit v0.2.0 --notes-file ".github\release_notes_v0.2.0.md"
+          }
