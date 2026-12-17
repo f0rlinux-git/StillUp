@@ -71,18 +71,18 @@ jobs:
           $zipHash = (Get-FileHash -Algorithm SHA256 "dist\StillUp-Windows.zip").Hash.ToLowerInvariant()
           $rarHash = (Get-FileHash -Algorithm SHA256 "dist\StillUp-Windows.rar").Hash.ToLowerInvariant()
 
-          $checksumSection = @"
-
----
-
-### SHA-256 Checksums / Doğrulama Özetleri
-
-````text
-$zipHash  StillUp-Windows.zip
-$rarHash  StillUp-Windows.rar
-````
-"@
-          Add-Content -Encoding UTF8 -Path $notesFile -Value $checksumSection
+          $checksumLines = @(
+            ""
+            "---"
+            ""
+            "### SHA-256 Checksums / Doğrulama Özetleri"
+            ""
+            '```text'
+            "$zipHash  StillUp-Windows.zip"
+            "$rarHash  StillUp-Windows.rar"
+            '```'
+          ) -join "`n"
+          Add-Content -Encoding UTF8 -Path $notesFile -Value $checksumLines
 
       - name: Publish GitHub Release
         shell: powershell
