@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stillup"
 version = "0.1.0"
-description = "Lightweight background internet stability monitor with a live web UI, dual-layer + DNS fault detection, SQLite WAL storage, and OLED dark outage reports."
+description = "Background internet stability monitor with a live local UI, gateway/ISP/DNS fault detection, and outage reports."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
