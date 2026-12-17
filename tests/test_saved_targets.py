@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import time
 from unittest.mock import patch
 
@@ -166,9 +167,10 @@ def test_cli_targets_commands_and_resolution(tmp_path: Path) -> None:
 
     res_help = runner.invoke(app, ["targets", "--help"])
     assert res_help.exit_code == 0
-    assert "list" in res_help.stdout
-    assert "add" in res_help.stdout
-    assert "remove" in res_help.stdout
+    help_out = _plain(res_help.stdout)
+    assert "list" in help_out
+    assert "add" in help_out
+    assert "remove" in help_out
 
     res_add = runner.invoke(
         app,
@@ -186,12 +188,13 @@ def test_cli_targets_commands_and_resolution(tmp_path: Path) -> None:
         ],
     )
     assert res_add.exit_code == 0
-    assert "1.1.1.1" in res_add.stdout
+    assert "1.1.1.1" in _plain(res_add.stdout)
 
     res_list = runner.invoke(app, ["targets", "list", "--config", str(cfg_file)])
     assert res_list.exit_code == 0
-    assert "1.1.1.1" in res_list.stdout
-    assert "CF-DNS" in res_list.stdout
+    list_out = _plain(res_list.stdout)
+    assert "1.1.1.1" in list_out
+    assert "CF-DNS" in list_out
 
     assert _resolve_cli_target("cf-dns", cfg_file) == "1.1.1.1"
     assert _resolve_cli_target("8.8.8.8", cfg_file) == "8.8.8.8"
@@ -199,10 +202,17 @@ def test_cli_targets_commands_and_resolution(tmp_path: Path) -> None:
 
     res_rm = runner.invoke(app, ["targets", "remove", "1", "--config", str(cfg_file)])
     assert res_rm.exit_code == 0
-    assert "Removed saved target #1" in res_rm.stdout
+    assert "Removed saved target #1" in _plain(res_rm.stdout)
 
     res_rm_missing = runner.invoke(app, ["targets", "remove", "999", "--config", str(cfg_file)])
     assert res_rm_missing.exit_code == 1
+
+
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[mK]")
+
+
+def _plain(text: str) -> str:
+    return _ANSI_RE.sub("", text)
 
 
 def test_cli_traceroute_and_mtr_options(tmp_path: Path) -> None:
@@ -210,13 +220,15 @@ def test_cli_traceroute_and_mtr_options(tmp_path: Path) -> None:
 
     res_tr = runner.invoke(app, ["traceroute", "--help"])
     assert res_tr.exit_code == 0
-    assert "--stop-after-timeouts" in res_tr.stdout
-    assert "--max-hops" in res_tr.stdout
+    tr_help = _plain(res_tr.stdout)
+    assert "--stop-after-timeouts" in tr_help
+    assert "--max-hops" in tr_help
 
     res_mtr = runner.invoke(app, ["mtr", "--help"])
     assert res_mtr.exit_code == 0
-    assert "--cycles" in res_mtr.stdout
-    assert "--max-hops" in res_mtr.stdout
+    mtr_help = _plain(res_mtr.stdout)
+    assert "--cycles" in mtr_help
+    assert "--max-hops" in mtr_help
 
     with patch("stillup.diagnostics.iter_traceroute", return_value=iter([])) as mock_tr:
         res = runner.invoke(app, ["traceroute", "1.1.1.1"])
