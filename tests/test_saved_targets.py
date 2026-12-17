@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import time
 from unittest.mock import patch
 
 import pytest
@@ -129,6 +130,7 @@ def test_target_usage_and_recent_targets(tmp_path: Path) -> None:
 
         storage.record_target_usage("1.1.1.1")
         storage.record_target_usage("1.1.1.1")
+        time.sleep(0.02)
         storage.record_target_usage("9.9.9.9")
 
         refreshed = storage.get_saved_target(saved.id)

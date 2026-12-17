@@ -755,7 +755,7 @@ class Storage:
                     s.pinned AS pinned
                 FROM target_history h
                 LEFT JOIN saved_targets s ON s.address = h.address
-                ORDER BY h.last_used_at DESC
+                ORDER BY h.last_used_at DESC, h.rowid DESC
                 LIMIT ?
                 """,
                 (clamped_limit,),

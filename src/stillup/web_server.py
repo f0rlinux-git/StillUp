@@ -489,14 +489,17 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
 
         try:
             if path == "/api/monitor/start":
+                self._read_json_body()
                 self.service.start()
                 self._send_json(HTTPStatus.OK, {"running": self.service.is_running})
                 return
             if path == "/api/monitor/stop":
+                self._read_json_body()
                 self.service.stop()
                 self._send_json(HTTPStatus.OK, {"running": self.service.is_running})
                 return
             if path == "/api/monitor/probe":
+                self._read_json_body()
                 result = self.service.trigger_probe_now()
                 self._send_json(HTTPStatus.OK, result)
                 return
@@ -529,6 +532,7 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, config_to_dict(new_cfg))
                 return
             if path == "/api/maintenance/prune":
+                self._read_json_body()
                 deleted_m, deleted_i = self.service.prune_old_data()
                 self._send_json(
                     HTTPStatus.OK,
@@ -539,6 +543,7 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
                 )
                 return
             if path == "/api/maintenance/vacuum":
+                self._read_json_body()
                 new_size = self.service.storage.vacuum()
                 stats = self.service.storage.get_db_stats()
                 self.service.record_log(
@@ -551,6 +556,7 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, stats)
                 return
             if path == "/api/alerts/test":
+                self._read_json_body()
                 result = send_test_alert(self.service.config)
                 self.service.publish(
                     "alert",
@@ -575,6 +581,7 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
                 self._handle_targets_create()
                 return
             if path.startswith("/api/targets/") and path.endswith("/monitor"):
+                self._read_json_body()
                 raw_id = path[len("/api/targets/") : -len("/monitor")].strip("/")
                 target_id = self._parse_int_id(raw_id, "target ID")
                 self._handle_target_toggle_monitor(target_id)
