@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from stillup import __author__, __version__
 from stillup.alerts import send_test_alert
 from stillup.config import config_from_dict, config_to_dict, parse_duration, save_config
-from stillup.connections import capture_snapshot, get_interface_telemetry
+from stillup.connections import capture_snapshot, get_interface_telemetry, inspect_process_detail
 from stillup.diagnostics import (
     RoutePlotSession,
     iter_mtr,
@@ -73,6 +73,123 @@ _ALLOWED_REPORT_EXTS: dict[str, str] = {
     ".md": "text/markdown; charset=utf-8",
 }
 _MAX_JSON_BYTES = 64 * 1024
+
+
+def _parse_bool_qs(qs: dict[str, list[str]], key: str, default: bool) -> bool:
+    """Parse a boolean query-string parameter with a fallback default."""
+    raw = qs.get(key)
+    if not raw:
+        return default
+    return raw[0].strip().lower() in ("1", "true", "yes")
+
+
+def _socket_matches_filters(
+    conn: dict[str, Any],
+    *,
+    protocol: str,
+    state: str,
+    risk: str,
+) -> bool:
+    """Return True if a serialized socket detail matches protocol, state, and risk filters."""
+    if protocol != "ALL" and str(conn.get("protocol", "")).upper() != protocol:
+        return False
+    if state != "ALL":
+        status_u = str(conn.get("status", "")).upper()
+        if state == "ESTABLISHED" and status_u != "ESTABLISHED":
+            return False
+        if state == "LISTEN" and status_u != "LISTEN":
+            return False
+        if state == "OTHER" and status_u in ("ESTABLISHED", "LISTEN"):
+            return False
+    if risk == "FLAGGED":
+        if str(conn.get("risk_level", "normal")).lower() not in ("warn", "high"):
+            return False
+    return True
+
+
+def _filter_apps_payload(
+    payload: dict[str, Any],
+    *,
+    protocol: str,
+    state: str,
+    risk: str,
+) -> dict[str, Any]:
+    """Apply protocol, state, and risk filters to serialized apps and connections."""
+    if protocol == "ALL" and state == "ALL" and risk == "ALL":
+        return payload
+
+    filtered_conns = [
+        c
+        for c in (payload.get("connections") or [])
+        if _socket_matches_filters(c, protocol=protocol, state=state, risk=risk)
+    ]
+
+    filtered_apps: list[dict[str, Any]] = []
+    for app in payload.get("apps") or []:
+        app_risk = str(app.get("risk_level", "normal")).lower()
+        app_conns = app.get("connections") or []
+        ps_filtered = [
+            c
+            for c in app_conns
+            if _socket_matches_filters(c, protocol=protocol, state=state, risk="ALL")
+        ]
+        if risk == "FLAGGED":
+            flagged_ps = [
+                c for c in ps_filtered if str(c.get("risk_level", "normal")).lower() in ("warn", "high")
+            ]
+            if app_risk not in ("warn", "high") and not flagged_ps:
+                continue
+            kept_conns = flagged_ps if flagged_ps else ps_filtered
+            if not kept_conns and (protocol != "ALL" or state != "ALL"):
+                continue
+        else:
+            if not ps_filtered:
+                continue
+            kept_conns = ps_filtered
+
+        updated = dict(app)
+        updated["connections"] = kept_conns
+        updated["total_connections"] = len(kept_conns)
+        updated["established_count"] = sum(
+            1 for c in kept_conns if str(c.get("status", "")).upper() == "ESTABLISHED"
+        )
+        updated["tcp_count"] = sum(1 for c in kept_conns if str(c.get("protocol", "")).upper() == "TCP")
+        updated["udp_count"] = sum(1 for c in kept_conns if str(c.get("protocol", "")).upper() == "UDP")
+        updated["listening_count"] = sum(
+            1 for c in kept_conns if str(c.get("status", "")).upper() == "LISTEN"
+        )
+        updated["external_ip_count"] = len(
+            {
+                c.get("remote_ip")
+                for c in kept_conns
+                if c.get("remote_ip") and c.get("zone") in ("wan", "cgnat")
+            }
+        )
+        updated["protocols"] = sorted(
+            {str(c.get("protocol", "")).upper() for c in kept_conns if c.get("protocol")}
+        )
+        filtered_apps.append(updated)
+
+    result = dict(payload)
+    result["connections"] = filtered_conns
+    result["apps"] = filtered_apps
+    result["total_active_connections"] = len(filtered_conns)
+    result["tcp_total"] = sum(1 for c in filtered_conns if str(c.get("protocol", "")).upper() == "TCP")
+    result["udp_total"] = sum(1 for c in filtered_conns if str(c.get("protocol", "")).upper() == "UDP")
+    result["listening_total"] = sum(
+        1 for c in filtered_conns if str(c.get("status", "")).upper() == "LISTEN"
+    )
+    result["external_ips_total"] = len(
+        {
+            c.get("remote_ip")
+            for c in filtered_conns
+            if c.get("remote_ip") and c.get("zone") in ("wan", "cgnat")
+        }
+    )
+    result["flagged_apps_count"] = sum(
+        1 for a in filtered_apps if str(a.get("risk_level", "normal")).lower() in ("warn", "high")
+    )
+    return result
 
 
 class _RoutePlotManager:
@@ -431,6 +548,13 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
                 return
             if path == "/api/apps":
                 self._handle_apps(qs)
+                return
+            if path == "/api/apps/export":
+                self._handle_apps_export(qs)
+                return
+            if path.startswith("/api/apps/process/"):
+                raw_pid = path[len("/api/apps/process/") :].strip("/")
+                self._handle_app_process(raw_pid)
                 return
             if path == "/api/interface":
                 self._send_json(HTTPStatus.OK, get_interface_telemetry())
@@ -841,12 +965,138 @@ class StillUpRequestHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.OK, {"logs": logs})
 
     def _handle_apps(self, qs: dict[str, list[str]]) -> None:
-        include_local = (qs.get("include_local") or ["false"])[0].strip().lower() in ("1", "true", "yes")
-        top = max(1, min(100, int((qs.get("top") or ["30"])[0])))
-        snap = capture_snapshot(self.service.bandwidth_sampler, include_local=include_local, top=top)
+        include_local = _parse_bool_qs(qs, "include_local", False)
+        resolve_dns = _parse_bool_qs(qs, "resolve_dns", True)
+        protocol = (qs.get("protocol") or ["ALL"])[0].strip().upper()
+        if protocol not in ("ALL", "TCP", "UDP"):
+            raise ValueError("protocol must be ALL, TCP, or UDP.")
+        state = (qs.get("state") or ["ALL"])[0].strip().upper()
+        if state not in ("ALL", "ESTABLISHED", "LISTEN", "OTHER"):
+            raise ValueError("state must be ALL, ESTABLISHED, LISTEN, or OTHER.")
+        risk = (qs.get("risk") or ["ALL"])[0].strip().upper()
+        if risk not in ("ALL", "FLAGGED"):
+            raise ValueError("risk must be ALL or FLAGGED.")
+        top = max(1, min(200, int((qs.get("top") or ["50"])[0])))
+
+        snap = capture_snapshot(
+            self.service.bandwidth_sampler,
+            include_local=include_local,
+            top=top,
+            resolve_dns=resolve_dns,
+        )
         payload = serialize_apps_snapshot(snap)
+        payload = _filter_apps_payload(payload, protocol=protocol, state=state, risk=risk)
+        payload["recent_events"] = self.service.bandwidth_sampler.get_recent_events()
         payload["throughput_history"] = self.service.get_throughput_history()
         self._send_json(HTTPStatus.OK, payload)
+
+    def _handle_app_process(self, raw_pid: str) -> None:
+        try:
+            pid = int(raw_pid)
+        except ValueError as exc:
+            raise ValueError("Invalid process ID.") from exc
+        if pid <= 0:
+            raise ValueError("Invalid process ID.")
+
+        detail = inspect_process_detail(pid)
+        if not detail.get("name") and not detail.get("connections"):
+            self._send_error_json(HTTPStatus.NOT_FOUND, f"Process {pid} not found.")
+            return
+        self._send_json(HTTPStatus.OK, detail)
+
+    def _handle_apps_export(self, qs: dict[str, list[str]]) -> None:
+        fmt = (qs.get("format") or ["csv"])[0].strip().lower()
+        if fmt not in ("csv", "json"):
+            raise ValueError("format must be 'csv' or 'json'.")
+        include_local = _parse_bool_qs(qs, "include_local", False)
+        protocol = (qs.get("protocol") or ["ALL"])[0].strip().upper()
+        if protocol not in ("ALL", "TCP", "UDP"):
+            raise ValueError("protocol must be ALL, TCP, or UDP.")
+
+        snap = capture_snapshot(
+            self.service.bandwidth_sampler,
+            include_local=include_local,
+            top=200,
+            resolve_dns=True,
+        )
+        payload = serialize_apps_snapshot(snap)
+        conns = payload.get("connections", [])
+        if protocol != "ALL":
+            conns = [c for c in conns if str(c.get("protocol", "")).upper() == protocol]
+
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
+        fields = (
+            "process_name",
+            "pid",
+            "exe_path",
+            "protocol",
+            "status",
+            "local_ip",
+            "local_port",
+            "remote_ip",
+            "remote_port",
+            "remote_hostname",
+            "service",
+            "direction",
+            "zone",
+            "risk_level",
+            "risk_reasons",
+        )
+
+        if fmt == "csv":
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(fields)
+            for c in conns:
+                reasons = c.get("risk_reasons") or []
+                reasons_str = "; ".join(str(r) for r in reasons) if isinstance(reasons, list) else str(reasons)
+                writer.writerow([
+                    c.get("process_name"),
+                    c.get("pid"),
+                    c.get("exe_path"),
+                    c.get("protocol"),
+                    c.get("status"),
+                    c.get("local_ip"),
+                    c.get("local_port"),
+                    c.get("remote_ip"),
+                    c.get("remote_port"),
+                    c.get("remote_hostname"),
+                    c.get("service"),
+                    c.get("direction"),
+                    c.get("zone"),
+                    c.get("risk_level"),
+                    reasons_str,
+                ])
+            body = buf.getvalue().encode("utf-8")
+            self._send_bytes(
+                HTTPStatus.OK,
+                "text/csv; charset=utf-8",
+                body,
+                extra_headers={
+                    "Content-Disposition": f'attachment; filename="stillup_connections_{stamp}.csv"',
+                },
+            )
+            return
+
+        rows = [{field: c.get(field) for field in fields} for c in conns]
+        body = json.dumps(
+            {
+                "timestamp_utc": payload.get("timestamp_utc"),
+                "protocol": protocol,
+                "include_local": include_local,
+                "count": len(rows),
+                "connections": rows,
+            },
+            indent=2,
+        ).encode("utf-8")
+        self._send_bytes(
+            HTTPStatus.OK,
+            "application/json; charset=utf-8",
+            body,
+            extra_headers={
+                "Content-Disposition": f'attachment; filename="stillup_connections_{stamp}.json"',
+            },
+        )
 
     def _handle_report_file(self, filename: str) -> None:
         if not filename or "/" in filename or "\\" in filename or ".." in filename:

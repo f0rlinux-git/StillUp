@@ -909,3 +909,231 @@ def test_routeplot_sse_control_annotate_export_and_limit(test_env, monkeypatch) 
     for th in threads:
         # We don't have direct server ref here, so let's not block; server_close will stop them.
         break
+
+
+def test_active_apps_api_filters_process_and_export(test_env, monkeypatch) -> None:
+    import csv
+    import io
+    import os
+    from stillup.connections import AppNetworkUsage, NetworkActivitySnapshot, SocketConnectionDetail
+
+    service, url, _, _ = test_env
+
+    tcp_conn = SocketConnectionDetail(
+        pid=101,
+        process_name="chrome.exe",
+        exe_path=r"C:\Program Files\Google\Chrome\chrome.exe",
+        username="user",
+        protocol="TCP",
+        status="ESTABLISHED",
+        local_ip="192.168.1.10",
+        local_port=51234,
+        remote_ip="1.1.1.1",
+        remote_port=443,
+        remote_hostname="one.one.one.one",
+        service="HTTPS",
+        direction="outbound",
+        zone="wan",
+        risk_level="normal",
+        risk_reasons=[],
+    )
+    udp_flagged_conn = SocketConnectionDetail(
+        pid=202,
+        process_name="suspicious.exe",
+        exe_path=r"C:\Temp\suspicious.exe",
+        username="user",
+        protocol="UDP",
+        status="NONE",
+        local_ip="0.0.0.0",
+        local_port=4444,
+        remote_ip="8.8.8.8",
+        remote_port=4444,
+        remote_hostname="dns.google",
+        service="Flagged",
+        direction="outbound",
+        zone="wan",
+        risk_level="high",
+        risk_reasons=["temp_exec", "suspicious_port"],
+    )
+    tcp_listen_conn = SocketConnectionDetail(
+        pid=101,
+        process_name="chrome.exe",
+        exe_path=r"C:\Program Files\Google\Chrome\chrome.exe",
+        username="user",
+        protocol="TCP",
+        status="LISTEN",
+        local_ip="127.0.0.1",
+        local_port=9222,
+        remote_ip=None,
+        remote_port=None,
+        remote_hostname=None,
+        service="Port 9222",
+        direction="listening",
+        zone="listening",
+        risk_level="normal",
+        risk_reasons=[],
+    )
+
+    fake_snap = NetworkActivitySnapshot(
+        timestamp_utc="2026-12-17T12:00:00+00:00",
+        download_bps=12500.0,
+        upload_bps=4200.0,
+        total_active_connections=3,
+        access_denied_count=0,
+        apps=[
+            AppNetworkUsage(
+                pid=101,
+                name="chrome.exe",
+                established_count=1,
+                total_connections=2,
+                remote_endpoints=["1.1.1.1:443"],
+                protocols=["TCP"],
+                exe_path=r"C:\Program Files\Google\Chrome\chrome.exe",
+                username="user",
+                tcp_count=2,
+                udp_count=0,
+                listening_count=1,
+                external_ip_count=1,
+                local_ports=[9222, 51234],
+                remote_ports=[443],
+                services=["HTTPS"],
+                risk_level="normal",
+                risk_reasons=[],
+                connections=[tcp_conn, tcp_listen_conn],
+            ),
+            AppNetworkUsage(
+                pid=202,
+                name="suspicious.exe",
+                established_count=0,
+                total_connections=1,
+                remote_endpoints=["8.8.8.8:4444"],
+                protocols=["UDP"],
+                exe_path=r"C:\Temp\suspicious.exe",
+                username="user",
+                tcp_count=0,
+                udp_count=1,
+                listening_count=0,
+                external_ip_count=1,
+                local_ports=[4444],
+                remote_ports=[4444],
+                services=["Flagged"],
+                risk_level="high",
+                risk_reasons=["temp_exec", "suspicious_port"],
+                connections=[udp_flagged_conn],
+            ),
+        ],
+        tcp_total=2,
+        udp_total=1,
+        listening_total=1,
+        external_ips_total=2,
+        flagged_apps_count=1,
+        connections=[tcp_conn, tcp_listen_conn, udp_flagged_conn],
+    )
+
+    monkeypatch.setattr("stillup.web_server.capture_snapshot", lambda *a, **kw: fake_snap)
+    monkeypatch.setattr(
+        service.bandwidth_sampler,
+        "get_recent_events",
+        lambda limit=100: [{"pid": 202, "process_name": "suspicious.exe", "remote_ip": "8.8.8.8"}],
+    )
+
+    # 1. Protocol TCP filter
+    status, _, raw = _http_get(f"{url}/api/apps?protocol=TCP")
+    assert status == 200
+    tcp_data = json.loads(raw.decode("utf-8"))
+    assert tcp_data["tcp_total"] == 2
+    assert tcp_data["udp_total"] == 0
+    assert all(c["protocol"] == "TCP" for c in tcp_data["connections"])
+    assert len(tcp_data["apps"]) == 1
+    assert tcp_data["apps"][0]["name"] == "chrome.exe"
+    assert len(tcp_data["recent_events"]) == 1
+    assert "throughput_history" in tcp_data
+
+    # 2. Protocol UDP filter
+    status, _, raw = _http_get(f"{url}/api/apps?protocol=UDP")
+    assert status == 200
+    udp_data = json.loads(raw.decode("utf-8"))
+    assert udp_data["tcp_total"] == 0
+    assert udp_data["udp_total"] == 1
+    assert len(udp_data["connections"]) == 1
+    assert udp_data["connections"][0]["process_name"] == "suspicious.exe"
+
+    # 3. Risk FLAGGED filter
+    status, _, raw = _http_get(f"{url}/api/apps?risk=FLAGGED")
+    assert status == 200
+    flagged_data = json.loads(raw.decode("utf-8"))
+    assert flagged_data["flagged_apps_count"] == 1
+    assert len(flagged_data["apps"]) == 1
+    assert flagged_data["apps"][0]["pid"] == 202
+    assert len(flagged_data["connections"]) == 1
+    assert flagged_data["connections"][0]["risk_level"] == "high"
+
+    # 4. State LISTEN filter
+    status, _, raw = _http_get(f"{url}/api/apps?state=LISTEN")
+    assert status == 200
+    listen_data = json.loads(raw.decode("utf-8"))
+    assert listen_data["listening_total"] == 1
+    assert len(listen_data["connections"]) == 1
+    assert listen_data["connections"][0]["status"] == "LISTEN"
+
+    # Invalid protocol -> 400
+    with pytest.raises(urllib.error.HTTPError) as bad_proto:
+        urllib.request.urlopen(f"{url}/api/apps?protocol=ICMP", timeout=5.0)
+    assert bad_proto.value.code == 400
+
+    # 5. Process forensic detail endpoint
+    cur_pid = os.getpid()
+    status, _, raw = _http_get(f"{url}/api/apps/process/{cur_pid}")
+    assert status == 200
+    proc_detail = json.loads(raw.decode("utf-8"))
+    assert proc_detail["pid"] == cur_pid
+    assert proc_detail["name"]
+
+    with pytest.raises(urllib.error.HTTPError) as bad_pid:
+        urllib.request.urlopen(f"{url}/api/apps/process/not-a-pid", timeout=5.0)
+    assert bad_pid.value.code == 400
+
+    monkeypatch.setattr(
+        "stillup.web_server.inspect_process_detail",
+        lambda pid: {"pid": pid, "name": None, "connections": []},
+    )
+    with pytest.raises(urllib.error.HTTPError) as missing_pid:
+        urllib.request.urlopen(f"{url}/api/apps/process/999999", timeout=5.0)
+    assert missing_pid.value.code == 404
+
+    # 6. Export CSV & JSON
+    with urllib.request.urlopen(f"{url}/api/apps/export?format=csv&protocol=TCP", timeout=5.0) as resp:
+        assert resp.status == 200
+        assert "text/csv" in resp.headers.get("Content-Type", "")
+        cd = resp.headers.get("Content-Disposition", "")
+        assert "attachment;" in cd and "stillup_connections_" in cd and cd.endswith('.csv"')
+        rows = list(csv.reader(io.StringIO(resp.read().decode("utf-8"))))
+        assert rows[0] == [
+            "process_name",
+            "pid",
+            "exe_path",
+            "protocol",
+            "status",
+            "local_ip",
+            "local_port",
+            "remote_ip",
+            "remote_port",
+            "remote_hostname",
+            "service",
+            "direction",
+            "zone",
+            "risk_level",
+            "risk_reasons",
+        ]
+        assert len(rows) == 3  # header + 2 TCP sockets
+
+    with urllib.request.urlopen(f"{url}/api/apps/export?format=json&include_local=true", timeout=5.0) as resp:
+        assert resp.status == 200
+        assert "application/json" in resp.headers.get("Content-Type", "")
+        cd = resp.headers.get("Content-Disposition", "")
+        assert "attachment;" in cd and "stillup_connections_" in cd and cd.endswith('.json"')
+        exported = json.loads(resp.read().decode("utf-8"))
+        assert exported["count"] == 3
+        assert len(exported["connections"]) == 3
+        assert exported["connections"][2]["risk_reasons"] == ["temp_exec", "suspicious_port"]
+

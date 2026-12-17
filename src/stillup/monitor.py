@@ -22,6 +22,7 @@ from stillup.connections import (
     capture_snapshot,
     compute_network_profile_id,
     get_interface_telemetry,
+    serialize_socket_detail,
 )
 from stillup.demo import generate_demo_dataset
 from stillup.diagnostics import iter_traceroute
@@ -90,6 +91,12 @@ def serialize_apps_snapshot(snapshot: NetworkActivitySnapshot) -> dict[str, Any]
         "upload_bps": snapshot.upload_bps,
         "total_active_connections": snapshot.total_active_connections,
         "access_denied_count": snapshot.access_denied_count,
+        "tcp_total": snapshot.tcp_total,
+        "udp_total": snapshot.udp_total,
+        "listening_total": snapshot.listening_total,
+        "external_ips_total": snapshot.external_ips_total,
+        "flagged_apps_count": snapshot.flagged_apps_count,
+        "connections": [serialize_socket_detail(c) for c in snapshot.connections],
         "apps": [
             {
                 "pid": a.pid,
@@ -98,6 +105,20 @@ def serialize_apps_snapshot(snapshot: NetworkActivitySnapshot) -> dict[str, Any]
                 "total_connections": a.total_connections,
                 "remote_endpoints": list(a.remote_endpoints),
                 "protocols": list(a.protocols),
+                "exe_path": a.exe_path,
+                "username": a.username,
+                "tcp_count": a.tcp_count,
+                "udp_count": a.udp_count,
+                "listening_count": a.listening_count,
+                "external_ip_count": a.external_ip_count,
+                "local_ports": list(a.local_ports),
+                "remote_ports": list(a.remote_ports),
+                "services": list(a.services),
+                "risk_level": a.risk_level,
+                "risk_reasons": list(a.risk_reasons),
+                "io_read_bps": a.io_read_bps,
+                "io_write_bps": a.io_write_bps,
+                "connections": [serialize_socket_detail(c) for c in a.connections],
             }
             for a in snapshot.apps
         ],

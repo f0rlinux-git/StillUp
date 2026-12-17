@@ -19,7 +19,7 @@ When your internet drops or lags during a call, it's hard to tell whether the pr
 - **Built-in diagnostics:** Run `ping`, `traceroute` (including unlimited-hop mode up to TTL 255 with auto-stop), `mtr`, and `bufferbloat` (idle vs. loaded latency graded A+ to F) from the CLI or UI.
 - **Route Plotter (PingPlotter 5-style):** Multi-tab continuous path tracing with inline latency/jitter bars, a synchronized timeline graph, smart loss vs. ICMP rate-limit analysis, RDAP ASN/org lookup, hop annotations, and PNG/CSV export.
 - **Saved Targets (IP Notebook):** Save frequently tested IPs and hostnames with labels and categories (`general`, `gaming`, `work`, `dns`, `isp`), pin them in the UI, or manage them via `stillup targets`.
-- **Active apps & bandwidth:** See which processes have active network connections alongside live upload/download throughput (`stillup apps` or UI).
+- **Active Apps & Security Inspector:** Inspect every process using the network with separate TCP/UDP socket counts, local and remote IP:Port pairs, reverse DNS hostnames, service detection, security heuristics, a New Activity Feed, a Process Forensic Modal, CSV/JSON export, and `stillup apps` CLI filters (`--proto`, `--flagged`, `--sockets`).
 - **Reports, heatmap & alerts:** Export PNG, Markdown, HTML, CSV, and printable ISP reports, plus a 7x24 congestion heatmap and SLA tracking. Supports desktop notifications, quiet hours, jitter alerts, and `generic` / `discord` / `telegram` webhooks, and captures a quick traceroute + active apps snapshot when an outage starts.
 - **Local & private:** Never queries or logs your public IP, Wi-Fi SSID/BSSID, or MAC address. Uses unprivileged ICMP (`icmplib`) and falls back to TCP/443 if ICMP is blocked.
 
@@ -82,6 +82,7 @@ stillup start --tray           # Include system tray icon
 stillup status                 # Live terminal status view
 stillup apps                   # Live active connections & bandwidth
 stillup apps --once --all      # Single snapshot including listening sockets
+stillup apps --once --proto tcp --sockets  # Flat TCP socket table
 ```
 
 **Reports & CSV Export**
@@ -164,7 +165,7 @@ MIT ([LICENSE](LICENSE))
 - **Dahili ağ testleri:** `ping`, `traceroute` (otomatik durdurmalı, TTL 255'e kadar sınırsız hop modu dahil), `mtr` ve `bufferbloat` (boşta ve yük altında gecikme, A+ ile F arası not) testlerini hem terminalden hem arayüzden çalıştırabilirsiniz.
 - **Rota Çizici (PingPlotter 5 tarzı):** Çoklu sekme desteğiyle sürekli rota takibi, satır içi gecikme/jitter çubukları, senkronize zaman çizelgesi grafiği, akıllı paket kaybı ve ICMP hız sınırı ayrımı, RDAP ASN/kurum sorgusu, hop notları ve PNG/CSV dışa aktarımı sunar.
 - **Kayıtlı Hedefler (IP Defteri):** Sık test ettiğiniz IP ve alan adlarını etiket ve kategori (`general`, `gaming`, `work`, `dns`, `isp`) ile kaydedin, arayüzde sabitleyin veya `stillup targets` ile yönetin.
-- **Aktif uygulamalar ve hız:** Hangi uygulamaların internet kullandığını anlık indirme/yükleme hızıyla birlikte gösterir (`stillup apps` veya arayüz).
+- **Aktif Uygulamalar ve Güvenlik Denetçisi:** Ağ kullanan tüm süreçleri ayrı TCP/UDP soket sayıları, yerel ve uzak IP:Port çiftleri, ters DNS alan adları, servis tespiti, güvenlik sezgisel uyarıları, Yeni Aktivite Akışı, Süreç Adli İnceleme penceresi, CSV/JSON dışa aktarımı ve `stillup apps` CLI filtreleri (`--proto`, `--flagged`, `--sockets`) ile inceleyin.
 - **Raporlar, ısı haritası ve uyarılar:** PNG, Markdown, HTML, CSV ve yazdırılabilir İSS raporları ile 7x24 yoğunluk ısı haritası ve SLA takibi sunar. Masaüstü bildirimi, sessiz saatler, jitter uyarısı ve `generic` / `discord` / `telegram` webhook desteği vardır; kesinti başladığında otomatik traceroute ve aktif uygulama kaydı alır.
 - **Yerel ve gizlilik odaklı:** Genel IP adresinizi, Wi-Fi SSID/BSSID veya MAC adresinizi sorgulamaz ve kaydetmez. Yönetici izni gerektirmeyen ICMP (`icmplib`) kullanır; engellendiği durumlarda otomatik olarak TCP/443'e geçer.
 
@@ -227,6 +228,7 @@ stillup start --tray           # Sistem tepsisi simgesiyle çalıştır
 stillup status                 # Canlı terminal durum paneli
 stillup apps                   # Aktif bağlantılar ve bant genişliği
 stillup apps --once --all      # Dinleyen soketler dahil tek seferlik liste
+stillup apps --once --proto tcp --sockets  # Düz TCP soket tablosu
 ```
 
 **Raporlama ve CSV Dışa Aktarım**

@@ -124,18 +124,68 @@
       apps_dl_sub: "Live NIC receive throughput",
       apps_ul: "System Upload",
       apps_ul_sub: "Live NIC transmit throughput",
-      apps_sockets: "Active Sockets",
+      apps_sockets: "TCP / UDP Sockets",
+      apps_unique_ips: "Unique Remote IPs",
+      apps_flagged_label: "Security / Flagged",
+      apps_flagged_clear: "No flagged sockets",
+      apps_flagged_click: "Click to filter flagged",
+      apps_flagged_filtering: "Filtering flagged only",
+      apps_tab_grouped: "By App",
+      apps_tab_sockets: "All Sockets (TCP / UDP)",
+      apps_tab_feed: "New Activity Feed",
+      apps_state_all: "All States",
+      apps_state_other: "OTHER",
+      apps_flagged_only: "Flagged only",
+      apps_rdns: "rDNS",
+      apps_export_csv: "CSV",
       apps_spark_title: "Live Throughput Sparkline",
       apps_spark_sub: "Rolling 2-minute system download vs. upload bytes/sec",
-      ph_filter_apps: "Filter app, PID, or endpoint...",
-      apps_include_local: "Include local / listening sockets",
+      ph_filter_apps: "Filter app, PID, IP, port, or service...",
+      apps_include_local: "Include local / listening",
       btn_refresh_now: "Refresh Now",
       col_app: "Application / Service",
+      col_app_path: "Application / Path",
+      col_tcp_udp: "TCP / UDP",
+      col_services: "Services / Ports",
+      col_remote_ips: "Remote IPs",
+      col_io: "Activity (I/O)",
+      col_inspect: "Inspect",
+      col_app_pid: "App / PID",
       col_proto: "Proto",
+      col_state: "State",
+      col_local_ep: "Local IP:Port",
+      col_remote_ep: "Remote IP:Port & Hostname",
+      col_service: "Service",
+      col_zone: "Zone",
+      col_risk: "Risk",
+      col_actions: "Actions",
       col_established: "Established",
       col_total: "Total",
       col_endpoints: "Remote Endpoints",
       apps_loading: "Loading active network applications...",
+      apps_btn_inspect: "Inspect",
+      apps_feed_empty: "No new external connection events recorded yet.",
+      apps_sockets_empty: "No matching active sockets.",
+      app_detail_title: "Process Forensic Inspector",
+      app_detail_sockets_title: "Active TCP / UDP Sockets",
+      apps_detail_loading: "Loading process forensic details...",
+      apps_detail_not_found: "Process exited or access denied.",
+      apps_meta_exe: "Executable Path",
+      apps_meta_cmd: "Command Line",
+      apps_meta_user: "User",
+      apps_meta_parent: "Parent Process",
+      apps_meta_started: "Started (UTC)",
+      apps_meta_cpu_mem: "CPU / Memory",
+      apps_risk_normal: "Normal",
+      apps_risk_info: "Info",
+      apps_risk_warn: "Warning",
+      apps_risk_high: "High Risk",
+      risk_reason_temp_exec: "Running from temporary/download directory",
+      risk_reason_suspicious_port: "Uses commonly abused or flagged port",
+      risk_reason_cleartext_port: "Unencrypted cleartext protocol port (FTP/Telnet/HTTP)",
+      risk_reason_exposed_listen: "Listening on all interfaces (0.0.0.0 / ::)",
+      risk_reason_high_fanout: "High outbound fan-out (>25 unique remote IPs)",
+      risk_reason_unknown_process: "Unresolved or masked process identity",
       lbl_window: "Window",
       lbl_type: "Type",
       opt_all_time: "All Time",
@@ -447,18 +497,68 @@
       apps_dl_sub: "Anlık ağ kartı indirme hızı",
       apps_ul: "Sistem Yükleme",
       apps_ul_sub: "Anlık ağ kartı yükleme hızı",
-      apps_sockets: "Aktif Soketler",
+      apps_sockets: "TCP / UDP Soketleri",
+      apps_unique_ips: "Benzersiz Uzak IP",
+      apps_flagged_label: "Güvenlik / İşaretli",
+      apps_flagged_clear: "İşaretli soket yok",
+      apps_flagged_click: "İşaretlileri filtrelemek için tıkla",
+      apps_flagged_filtering: "Yalnızca işaretliler gösteriliyor",
+      apps_tab_grouped: "Uygulamaya Göre",
+      apps_tab_sockets: "Tüm Soketler (TCP / UDP)",
+      apps_tab_feed: "Yeni Etkinlik Akışı",
+      apps_state_all: "Tüm Durumlar",
+      apps_state_other: "DİĞER",
+      apps_flagged_only: "Yalnızca işaretli",
+      apps_rdns: "rDNS",
+      apps_export_csv: "CSV",
       apps_spark_title: "Canlı Bant Genişliği Grafiği",
       apps_spark_sub: "Son 2 dakikalık indirme / yükleme hızı (bayt/sn)",
-      ph_filter_apps: "Uygulama, PID veya adres filtrele...",
+      ph_filter_apps: "Uygulama, PID, IP, port veya servis filtrele...",
       apps_include_local: "Yerel / dinleyen soketleri dahil et",
       btn_refresh_now: "Şimdi Yenile",
       col_app: "Uygulama / Servis",
+      col_app_path: "Uygulama / Yol",
+      col_tcp_udp: "TCP / UDP",
+      col_services: "Servisler / Portlar",
+      col_remote_ips: "Uzak IP'ler",
+      col_io: "Etkinlik (G/Ç)",
+      col_inspect: "İncele",
+      col_app_pid: "Uygulama / PID",
       col_proto: "Protokol",
+      col_state: "Durum",
+      col_local_ep: "Yerel IP:Port",
+      col_remote_ep: "Uzak IP:Port & Alan Adı",
+      col_service: "Servis",
+      col_zone: "Bölge",
+      col_risk: "Risk",
+      col_actions: "İşlemler",
       col_established: "Kurulu",
       col_total: "Toplam",
       col_endpoints: "Uzak Adresler",
       apps_loading: "Aktif ağ uygulamaları yükleniyor...",
+      apps_btn_inspect: "İncele",
+      apps_feed_empty: "Henüz yeni dış bağlantı olayı kaydedilmedi.",
+      apps_sockets_empty: "Eşleşen aktif soket yok.",
+      app_detail_title: "Süreç Adli İnceleme",
+      app_detail_sockets_title: "Aktif TCP / UDP Soketleri",
+      apps_detail_loading: "Süreç adli ayrıntıları yükleniyor...",
+      apps_detail_not_found: "Süreç sonlandı veya erişim reddedildi.",
+      apps_meta_exe: "Çalıştırılabilir Yol",
+      apps_meta_cmd: "Komut Satırı",
+      apps_meta_user: "Kullanıcı",
+      apps_meta_parent: "Üst Süreç",
+      apps_meta_started: "Başlangıç (UTC)",
+      apps_meta_cpu_mem: "CPU / Bellek",
+      apps_risk_normal: "Normal",
+      apps_risk_info: "Bilgi",
+      apps_risk_warn: "Uyarı",
+      apps_risk_high: "Yüksek Risk",
+      risk_reason_temp_exec: "Geçici/indirme dizininden çalışıyor",
+      risk_reason_suspicious_port: "Sıkça kötüye kullanılan veya işaretli port kullanıyor",
+      risk_reason_cleartext_port: "Şifresiz açık metin protokol portu (FTP/Telnet/HTTP)",
+      risk_reason_exposed_listen: "Tüm ağ arayüzlerinde dinliyor (0.0.0.0 / ::)",
+      risk_reason_high_fanout: "Yüksek dış bağlantı yayılımı (>25 benzersiz uzak IP)",
+      risk_reason_unknown_process: "Çözümlenemeyen veya gizlenmiş süreç kimliği",
       lbl_window: "Aralık",
       lbl_type: "Tür",
       opt_all_time: "Tüm Zamanlar",
@@ -709,6 +809,9 @@
     rpActiveTabId: null,
     rpNextTabSeq: 1,
     rpHoverPoint: null,
+    appsTab: "grouped",
+    appsProto: "ALL",
+    appsExpandedPids: new Set(),
   };
 
   const $ = (id) => document.getElementById(id);
@@ -746,6 +849,7 @@
     renderTargets();
     renderOverviewIncidents();
     renderLogs();
+    renderApps(state.appsSnapshot);
     renderReportsTable(state.reports);
     drawLatencyChart();
     drawJitterLossChart();
@@ -1373,6 +1477,549 @@
     }
   }
 
+  function translateRiskReason(code) {
+    const key = `risk_reason_${code}`;
+    const translated = t(key);
+    return translated !== key ? translated : String(code || "");
+  }
+
+  function buildRiskBadge(level, reasons = []) {
+    const lvl = String(level || "normal").toLowerCase();
+    const span = document.createElement("span");
+    const cls = lvl === "high" ? "risk-high" : lvl === "warn" ? "risk-warn" : lvl === "info" ? "risk-info" : "risk-normal";
+    span.className = `risk-badge ${cls}`;
+    span.textContent = t(`apps_risk_${lvl === "high" || lvl === "warn" || lvl === "info" ? lvl : "normal"}`);
+    if (Array.isArray(reasons) && reasons.length > 0) {
+      span.title = reasons.map(translateRiskReason).join(" • ");
+    }
+    return span;
+  }
+
+  function buildProtoPill(proto, count = null) {
+    const p = String(proto || "OTHER").toUpperCase();
+    const span = document.createElement("span");
+    const cls = p === "TCP" ? "is-tcp" : p === "UDP" ? "is-udp" : p === "LISTEN" ? "is-listen" : "is-other";
+    span.className = `proto-pill ${cls}`;
+    span.textContent = count !== null && count !== undefined ? `${p} ${count}` : p;
+    return span;
+  }
+
+  function formatEndpoint(ip, port) {
+    if (ip && port !== null && port !== undefined) return `${ip}:${port}`;
+    if (ip) return String(ip);
+    if (port !== null && port !== undefined) return `*:${port}`;
+    return "—";
+  }
+
+  function formatRdapSummary(rdap) {
+    if (!rdap || rdap.error) return rdap?.error || "RDAP unavailable";
+    const parts = [];
+    if (rdap.asn) parts.push(String(rdap.asn).startsWith("AS") ? rdap.asn : `AS${rdap.asn}`);
+    if (rdap.name) parts.push(rdap.name);
+    else if (rdap.org) parts.push(rdap.org);
+    if (rdap.country) parts.push(rdap.country);
+    return parts.join(" • ") || "RDAP OK";
+  }
+
+  function buildSocketActionsCell(sock, opts = {}) {
+    const wrap = document.createElement("div");
+    wrap.className = "apps-actions-cell";
+
+    const ip = sock.remote_ip || "";
+    const ep = formatEndpoint(sock.remote_ip, sock.remote_port);
+    const labelHint = sock.remote_hostname || sock.process_name || "";
+    const isExternal = Boolean(ip) && sock.zone !== "loopback" && sock.zone !== "listening";
+
+    if (isExternal) {
+      const asnBtn = document.createElement("button");
+      asnBtn.type = "button";
+      asnBtn.className = "apps-act-btn";
+      asnBtn.textContent = "ASN?";
+      asnBtn.title = "Lookup ASN / RDAP";
+
+      const asnTag = document.createElement("span");
+      asnTag.className = "asn-inline-tag";
+      if (state.rdapCache[ip]) {
+        asnTag.textContent = formatRdapSummary(state.rdapCache[ip]);
+      } else {
+        asnTag.hidden = true;
+      }
+
+      asnBtn.addEventListener("click", async () => {
+        if (!state.rdapCache[ip]) {
+          asnBtn.disabled = true;
+          asnBtn.textContent = "...";
+          try {
+            state.rdapCache[ip] = await apiJson(`/api/diagnostics/rdap?ip=${encodeURIComponent(ip)}`);
+          } catch (err) {
+            state.rdapCache[ip] = { error: err.message };
+          } finally {
+            asnBtn.disabled = false;
+            asnBtn.textContent = "ASN?";
+          }
+        }
+        asnTag.textContent = formatRdapSummary(state.rdapCache[ip]);
+        asnTag.hidden = false;
+      });
+
+      const routeBtn = document.createElement("button");
+      routeBtn.type = "button";
+      routeBtn.className = "apps-act-btn";
+      routeBtn.textContent = "Route";
+      routeBtn.addEventListener("click", () => {
+        if (opts.closeModal) $("app-detail-dialog")?.close();
+        launchRoutePlotterTarget(ip, true);
+      });
+
+      const starBtn = document.createElement("button");
+      starBtn.type = "button";
+      starBtn.className = "apps-act-btn";
+      starBtn.textContent = "★";
+      starBtn.title = t("st_open_book");
+      starBtn.addEventListener("click", () => {
+        if (opts.closeModal) $("app-detail-dialog")?.close();
+        openSavedTargetsDialog(ip, labelHint);
+      });
+
+      wrap.append(asnBtn, routeBtn, starBtn);
+
+      if (opts.includePing) {
+        const pingBtn = document.createElement("button");
+        pingBtn.type = "button";
+        pingBtn.className = "apps-act-btn";
+        pingBtn.textContent = "Ping";
+        pingBtn.addEventListener("click", () => {
+          if (opts.closeModal) $("app-detail-dialog")?.close();
+          switchView("diagnostics");
+          const inp = $("diag-target");
+          if (inp) inp.value = ip;
+          startPing();
+        });
+        wrap.appendChild(pingBtn);
+      }
+
+      wrap.appendChild(asnTag);
+    }
+
+    if (ep !== "—") {
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "apps-act-btn";
+      copyBtn.textContent = "Copy";
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(ep);
+          showToast(`${ep} copied.`);
+        } catch (_) {
+          showToast("Clipboard permission unavailable.", "warn");
+        }
+      });
+      wrap.appendChild(copyBtn);
+    }
+
+    return wrap;
+  }
+
+  function switchAppsTab(tabName) {
+    state.appsTab = tabName;
+    const tabs = [
+      ["grouped", "apps-tab-grouped", "apps-panel-grouped"],
+      ["sockets", "apps-tab-sockets", "apps-panel-sockets"],
+      ["feed", "apps-tab-feed", "apps-panel-feed"],
+    ];
+    for (const [name, btnId, panelId] of tabs) {
+      const active = name === tabName;
+      const btn = $(btnId);
+      const panel = $(panelId);
+      if (btn) {
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      }
+      if (panel) panel.hidden = !active;
+    }
+    if (state.appsSnapshot) renderApps(state.appsSnapshot);
+  }
+
+  function renderAppsGrouped(snapshot, q) {
+    const tbody = $("apps-table-body");
+    if (!tbody) return;
+    const rows = (snapshot.apps || []).filter((a) => {
+      if (!q) return true;
+      const hay = `${a.name} ${a.pid ?? ""} ${a.exe_path || ""} ${(a.services || []).join(" ")} ${(a.remote_endpoints || []).join(" ")}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    tbody.replaceChildren();
+    if (rows.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 7;
+      td.className = "empty-cell";
+      td.textContent = state.lang === "tr" ? "Eşleşen aktif ağ bağlantısı yok." : "No matching active network connections.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const a of rows) {
+      const rowKey = String(a.pid !== null && a.pid !== undefined ? a.pid : a.name);
+      const hasConns = Array.isArray(a.connections) && a.connections.length > 0;
+      const isExpanded = hasConns && state.appsExpandedPids.has(rowKey);
+
+      const tr = document.createElement("tr");
+
+      // Col 1: Application / Path
+      const th = document.createElement("th");
+      th.scope = "row";
+      const cellWrap = document.createElement("div");
+      cellWrap.className = "apps-app-cell";
+
+      const expBtn = document.createElement("button");
+      expBtn.type = "button";
+      expBtn.className = "apps-expand-btn";
+      expBtn.textContent = isExpanded ? "▾" : "▸";
+      expBtn.disabled = !hasConns;
+      expBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+      expBtn.addEventListener("click", () => {
+        if (state.appsExpandedPids.has(rowKey)) state.appsExpandedPids.delete(rowKey);
+        else state.appsExpandedPids.add(rowKey);
+        renderAppsGrouped(snapshot, q);
+      });
+
+      const info = document.createElement("div");
+      info.className = "apps-app-info";
+      const nameRow = document.createElement("div");
+      nameRow.className = "apps-app-name-row";
+
+      if (a.pid !== null && a.pid !== undefined) {
+        const nameBtn = document.createElement("button");
+        nameBtn.type = "button";
+        nameBtn.className = "apps-app-name-btn";
+        nameBtn.textContent = a.name;
+        nameBtn.addEventListener("click", () => openAppDetailModal(a.pid));
+        nameRow.appendChild(nameBtn);
+      } else {
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = a.name;
+        nameRow.appendChild(nameSpan);
+      }
+
+      if (a.risk_level === "warn" || a.risk_level === "high") {
+        nameRow.appendChild(buildRiskBadge(a.risk_level, a.risk_reasons));
+      }
+      info.appendChild(nameRow);
+
+      if (a.exe_path) {
+        const exe = document.createElement("span");
+        exe.className = "apps-exe-path";
+        exe.textContent = a.exe_path;
+        exe.title = a.exe_path;
+        info.appendChild(exe);
+      }
+
+      cellWrap.append(expBtn, info);
+      th.appendChild(cellWrap);
+
+      // Col 2: PID
+      const tdPid = document.createElement("td");
+      tdPid.className = "num mono";
+      tdPid.textContent = a.pid !== null && a.pid !== undefined ? String(a.pid) : "—";
+
+      // Col 3: TCP / UDP pills
+      const tdProto = document.createElement("td");
+      const protoPills = document.createElement("div");
+      protoPills.className = "apps-pills-row";
+      const tcpCnt = a.tcp_count ?? 0;
+      const udpCnt = a.udp_count ?? 0;
+      const listenCnt = a.listening_count ?? 0;
+      if (tcpCnt > 0) protoPills.appendChild(buildProtoPill("TCP", tcpCnt));
+      if (udpCnt > 0) protoPills.appendChild(buildProtoPill("UDP", udpCnt));
+      if (listenCnt > 0) protoPills.appendChild(buildProtoPill("LISTEN", listenCnt));
+      if (tcpCnt === 0 && udpCnt === 0 && listenCnt === 0) {
+        const fallback = document.createElement("span");
+        fallback.className = "mono muted";
+        fallback.textContent = (a.protocols || []).join("/") || String(a.total_connections ?? 0);
+        protoPills.appendChild(fallback);
+      }
+      tdProto.appendChild(protoPills);
+
+      // Col 4: Services / Ports
+      const tdSrv = document.createElement("td");
+      const srvWrap = document.createElement("div");
+      srvWrap.className = "apps-pills-row";
+      const svcs = (a.services || []).slice(0, 4);
+      const rports = (a.remote_ports || []).slice(0, 4);
+      if (svcs.length > 0) {
+        for (const s of svcs) {
+          const pill = document.createElement("span");
+          pill.className = "service-pill";
+          pill.textContent = s;
+          srvWrap.appendChild(pill);
+        }
+      } else if (rports.length > 0) {
+        for (const p of rports) {
+          const pill = document.createElement("span");
+          pill.className = "service-pill";
+          pill.textContent = `:${p}`;
+          srvWrap.appendChild(pill);
+        }
+      } else {
+        const dash = document.createElement("span");
+        dash.className = "muted";
+        dash.textContent = "—";
+        srvWrap.appendChild(dash);
+      }
+      tdSrv.appendChild(srvWrap);
+
+      // Col 5: Remote IPs
+      const tdEp = document.createElement("td");
+      tdEp.className = "mono";
+      const ipCnt = a.external_ip_count ?? 0;
+      const preview = (a.remote_endpoints || []).slice(0, 3).join(", ");
+      if (ipCnt > 0 && preview) {
+        tdEp.textContent = `${ipCnt} IP • ${preview}`;
+      } else if (preview) {
+        tdEp.textContent = preview;
+      } else {
+        tdEp.textContent = "—";
+      }
+
+      // Col 6: Activity (I/O)
+      const tdIo = document.createElement("td");
+      tdIo.className = "mono";
+      if (a.io_read_bps !== null && a.io_read_bps !== undefined || a.io_write_bps !== null && a.io_write_bps !== undefined) {
+        tdIo.textContent = `↓${formatRate(a.io_read_bps || 0)} ↑${formatRate(a.io_write_bps || 0)}`;
+      } else {
+        tdIo.textContent = "—";
+      }
+
+      // Col 7: Inspect
+      const tdInspect = document.createElement("td");
+      const btnInsp = document.createElement("button");
+      btnInsp.type = "button";
+      btnInsp.className = "btn btn-sm btn-secondary";
+      btnInsp.textContent = t("apps_btn_inspect");
+      btnInsp.disabled = a.pid === null || a.pid === undefined;
+      if (a.pid !== null && a.pid !== undefined) {
+        btnInsp.addEventListener("click", () => openAppDetailModal(a.pid));
+      }
+      tdInspect.appendChild(btnInsp);
+
+      tr.append(th, tdPid, tdProto, tdSrv, tdEp, tdIo, tdInspect);
+      tbody.appendChild(tr);
+
+      // Expanded inline sockets table
+      if (isExpanded) {
+        const expTr = document.createElement("tr");
+        expTr.className = "apps-expand-row";
+        const expTd = document.createElement("td");
+        expTd.colSpan = 7;
+
+        const subTable = document.createElement("table");
+        subTable.className = "apps-nested-table";
+        const thead = document.createElement("thead");
+        const htr = document.createElement("tr");
+        for (const hKey of ["col_proto", "col_state", "col_local_ep", "col_remote_ep", "col_service", "col_zone", "col_risk", "col_actions"]) {
+          const thSub = document.createElement("th");
+          thSub.scope = "col";
+          thSub.textContent = t(hKey);
+          htr.appendChild(thSub);
+        }
+        thead.appendChild(htr);
+
+        const subBody = document.createElement("tbody");
+        for (const s of a.connections) {
+          const sTr = document.createElement("tr");
+
+          const tdP = document.createElement("td");
+          tdP.appendChild(buildProtoPill(s.protocol));
+
+          const tdSt = document.createElement("td");
+          tdSt.className = "mono";
+          tdSt.textContent = s.status || "—";
+
+          const tdLoc = document.createElement("td");
+          tdLoc.className = "mono";
+          tdLoc.textContent = formatEndpoint(s.local_ip, s.local_port);
+
+          const tdRem = document.createElement("td");
+          tdRem.className = "mono";
+          tdRem.textContent = formatEndpoint(s.remote_ip, s.remote_port);
+          if (s.remote_hostname) {
+            const hSpan = document.createElement("span");
+            hSpan.className = "apps-ep-host";
+            hSpan.textContent = s.remote_hostname;
+            tdRem.appendChild(hSpan);
+          }
+
+          const tdSvc = document.createElement("td");
+          tdSvc.className = "mono";
+          tdSvc.textContent = s.service || "—";
+
+          const tdZn = document.createElement("td");
+          const zn = document.createElement("span");
+          zn.className = `zone-pill zone-${String(s.zone || "wan").toLowerCase()}`;
+          zn.textContent = s.zone || "—";
+          tdZn.appendChild(zn);
+
+          const tdRk = document.createElement("td");
+          tdRk.appendChild(buildRiskBadge(s.risk_level, s.risk_reasons));
+
+          const tdAct = document.createElement("td");
+          tdAct.appendChild(buildSocketActionsCell(s));
+
+          sTr.append(tdP, tdSt, tdLoc, tdRem, tdSvc, tdZn, tdRk, tdAct);
+          subBody.appendChild(sTr);
+        }
+
+        subTable.append(thead, subBody);
+        expTd.appendChild(subTable);
+        expTr.appendChild(expTd);
+        tbody.appendChild(expTr);
+      }
+    }
+  }
+
+  function renderAppsSockets(snapshot, q) {
+    const tbody = $("apps-sockets-body");
+    if (!tbody) return;
+    const sockets = (snapshot.connections || []).filter((s) => {
+      if (!q) return true;
+      const hay = `${s.process_name || ""} ${s.pid ?? ""} ${s.protocol || ""} ${s.status || ""} ${s.local_ip || ""}:${s.local_port ?? ""} ${s.remote_ip || ""}:${s.remote_port ?? ""} ${s.remote_hostname || ""} ${s.service || ""} ${s.zone || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    tbody.replaceChildren();
+    if (sockets.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 9;
+      td.className = "empty-cell";
+      td.textContent = t("apps_sockets_empty");
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const s of sockets) {
+      const tr = document.createElement("tr");
+
+      const tdApp = document.createElement("td");
+      if (s.pid !== null && s.pid !== undefined) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "apps-app-name-btn";
+        btn.textContent = `${s.process_name || "unknown"} (${s.pid})`;
+        btn.addEventListener("click", () => openAppDetailModal(s.pid));
+        tdApp.appendChild(btn);
+      } else {
+        tdApp.textContent = s.process_name || "unknown";
+      }
+
+      const tdProto = document.createElement("td");
+      tdProto.appendChild(buildProtoPill(s.protocol));
+
+      const tdState = document.createElement("td");
+      tdState.className = "mono";
+      tdState.textContent = s.status || "—";
+
+      const tdLocal = document.createElement("td");
+      tdLocal.className = "mono";
+      tdLocal.textContent = formatEndpoint(s.local_ip, s.local_port);
+
+      const tdRemote = document.createElement("td");
+      tdRemote.className = "mono";
+      tdRemote.textContent = formatEndpoint(s.remote_ip, s.remote_port);
+      if (s.remote_hostname) {
+        const hSpan = document.createElement("span");
+        hSpan.className = "apps-ep-host";
+        hSpan.textContent = s.remote_hostname;
+        tdRemote.appendChild(hSpan);
+      }
+
+      const tdSvc = document.createElement("td");
+      tdSvc.className = "mono";
+      tdSvc.textContent = s.service || "—";
+
+      const tdZone = document.createElement("td");
+      const zn = document.createElement("span");
+      zn.className = `zone-pill zone-${String(s.zone || "wan").toLowerCase()}`;
+      zn.textContent = s.zone || "—";
+      tdZone.appendChild(zn);
+
+      const tdRisk = document.createElement("td");
+      tdRisk.appendChild(buildRiskBadge(s.risk_level, s.risk_reasons));
+
+      const tdAct = document.createElement("td");
+      tdAct.appendChild(buildSocketActionsCell(s));
+
+      tr.append(tdApp, tdProto, tdState, tdLocal, tdRemote, tdSvc, tdZone, tdRisk, tdAct);
+      tbody.appendChild(tr);
+    }
+  }
+
+  function renderAppsFeed(snapshot, q) {
+    const list = $("apps-feed-list");
+    if (!list) return;
+    const events = (snapshot.recent_events || []).filter((ev) => {
+      if (!q) return true;
+      const hay = `${ev.process_name || ""} ${ev.pid ?? ""} ${ev.remote_ip || ""} ${ev.remote_hostname || ""} ${ev.service || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    list.replaceChildren();
+    if (events.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-cell";
+      empty.textContent = t("apps_feed_empty");
+      list.appendChild(empty);
+      return;
+    }
+
+    for (const ev of events) {
+      const item = document.createElement("div");
+      item.className = "apps-feed-item";
+
+      const main = document.createElement("div");
+      main.className = "apps-feed-main";
+
+      const ts = document.createElement("span");
+      ts.className = "apps-feed-time";
+      ts.textContent = formatTimeShort(ev.timestamp_utc);
+
+      const appSpan = document.createElement("strong");
+      appSpan.textContent = ev.pid ? `${ev.process_name} (${ev.pid})` : (ev.process_name || "unknown");
+
+      const proto = buildProtoPill(ev.protocol);
+
+      const ep = document.createElement("span");
+      ep.className = "mono";
+      ep.textContent = formatEndpoint(ev.remote_ip, ev.remote_port);
+
+      main.append(ts, appSpan, proto, ep);
+
+      if (ev.remote_hostname) {
+        const host = document.createElement("span");
+        host.className = "muted mono";
+        host.textContent = `(${ev.remote_hostname})`;
+        main.appendChild(host);
+      }
+
+      if (ev.service) {
+        const svc = document.createElement("span");
+        svc.className = "service-pill";
+        svc.textContent = ev.service;
+        main.appendChild(svc);
+      }
+
+      main.appendChild(buildRiskBadge(ev.risk_level, ev.risk_reasons));
+
+      const act = buildSocketActionsCell(ev);
+      item.append(main, act);
+      list.appendChild(item);
+    }
+  }
+
   function renderApps(snapshot) {
     if (!snapshot) return;
     state.appsSnapshot = snapshot;
@@ -1380,7 +2027,34 @@
     $("apps-dl-rate").textContent = formatRate(snapshot.download_bps);
     $("apps-ul-rate").textContent = formatRate(snapshot.upload_bps);
     $("apps-total-sockets").textContent = String(snapshot.total_active_connections ?? 0);
+
+    const tcpT = snapshot.tcp_total ?? 0;
+    const udpT = snapshot.udp_total ?? 0;
+    const lisT = snapshot.listening_total ?? 0;
+    $("apps-proto-sub").textContent = `TCP ${tcpT} • UDP ${udpT} • LISTEN ${lisT}`;
+    $("apps-unique-ips").textContent = String(snapshot.external_ips_total ?? 0);
     $("apps-updated-sub").textContent = `${state.lang === "tr" ? "Güncellendi" : "Updated"}: ${formatTimeShort(snapshot.timestamp_utc)}`;
+
+    const flaggedCount = snapshot.flagged_apps_count ?? 0;
+    const flaggedValEl = $("apps-flagged-count");
+    const flaggedCard = $("apps-flagged-card");
+    const flaggedSub = $("apps-flagged-sub");
+    const flaggedOnlyChecked = Boolean($("apps-flagged-only")?.checked);
+
+    flaggedValEl.textContent = String(flaggedCount);
+    flaggedValEl.classList.remove("accent-ok", "accent-warn", "accent-error");
+    flaggedValEl.classList.add(flaggedCount === 0 ? "accent-ok" : flaggedCount >= 3 ? "accent-error" : "accent-warn");
+    if (flaggedCard) {
+      flaggedCard.classList.toggle("is-active", flaggedOnlyChecked);
+      flaggedCard.setAttribute("aria-pressed", flaggedOnlyChecked ? "true" : "false");
+    }
+    if (flaggedSub) {
+      flaggedSub.textContent = flaggedOnlyChecked
+        ? t("apps_flagged_filtering")
+        : flaggedCount > 0
+          ? t("apps_flagged_click")
+          : t("apps_flagged_clear");
+    }
 
     const banner = $("apps-access-banner");
     if (snapshot.access_denied_count > 0) {
@@ -1394,53 +2068,140 @@
     }
 
     const q = ($("apps-search").value || "").trim().toLowerCase();
-    const tbody = $("apps-table-body");
-    const rows = (snapshot.apps || []).filter((a) => {
-      if (!q) return true;
-      const hay = `${a.name} ${a.pid ?? ""} ${(a.remote_endpoints || []).join(" ")}`.toLowerCase();
-      return hay.includes(q);
-    });
+    if (state.appsTab === "sockets") {
+      renderAppsSockets(snapshot, q);
+    } else if (state.appsTab === "feed") {
+      renderAppsFeed(snapshot, q);
+    } else {
+      renderAppsGrouped(snapshot, q);
+    }
+  }
 
+  async function openAppDetailModal(pid) {
+    const dlg = $("app-detail-dialog");
+    if (!dlg) return;
+    const titleEl = $("app-detail-title");
+    const riskEl = $("app-detail-risk-banner");
+    const metaEl = $("app-detail-meta");
+    const tbody = $("app-detail-sockets-body");
+
+    titleEl.textContent = `${t("app_detail_title")} (PID ${pid})`;
+    riskEl.hidden = true;
+    metaEl.replaceChildren();
     tbody.replaceChildren();
-    if (rows.length === 0) {
+
+    const loadTr = document.createElement("tr");
+    const loadTd = document.createElement("td");
+    loadTd.colSpan = 8;
+    loadTd.className = "empty-cell";
+    loadTd.textContent = t("apps_detail_loading");
+    loadTr.appendChild(loadTd);
+    tbody.appendChild(loadTr);
+
+    dlg.showModal();
+
+    try {
+      const detail = await apiJson(`/api/apps/process/${encodeURIComponent(pid)}`);
+      titleEl.textContent = `${detail.name || "Process"} (PID ${detail.pid})`;
+
+      const rLevel = String(detail.risk_level || "normal").toLowerCase();
+      riskEl.className = `app-risk-banner risk-${rLevel === "high" || rLevel === "warn" ? rLevel : "normal"}`;
+      riskEl.replaceChildren();
+      const rHead = document.createElement("strong");
+      rHead.textContent = `${t("col_risk")}: ${t(`apps_risk_${rLevel === "high" || rLevel === "warn" ? rLevel : "normal"}`)}`;
+      riskEl.appendChild(rHead);
+      if (Array.isArray(detail.risk_reasons) && detail.risk_reasons.length > 0) {
+        const rList = document.createElement("span");
+        rList.textContent = detail.risk_reasons.map(translateRiskReason).join(" • ");
+        riskEl.appendChild(rList);
+      }
+      riskEl.hidden = false;
+
+      const metaFields = [
+        [t("apps_meta_exe"), detail.exe_path || "—"],
+        [t("apps_meta_cmd"), Array.isArray(detail.cmdline) ? detail.cmdline.join(" ") : (detail.cmdline || "—")],
+        [t("apps_meta_user"), detail.username || "—"],
+        [t("apps_meta_parent"), detail.parent_name ? `${detail.parent_name} (${detail.parent_pid ?? "?"})` : (detail.parent_pid ? String(detail.parent_pid) : "—")],
+        [t("apps_meta_started"), detail.started_at_utc ? formatDateTimeLocal(detail.started_at_utc) : "—"],
+        [t("apps_meta_cpu_mem"), `${detail.cpu_pct !== null && detail.cpu_pct !== undefined ? `${Number(detail.cpu_pct).toFixed(1)}%` : "—"} / ${detail.memory_mb !== null && detail.memory_mb !== undefined ? `${Number(detail.memory_mb).toFixed(1)} MB` : "—"}`],
+      ];
+      metaEl.replaceChildren();
+      for (const [lbl, val] of metaFields) {
+        const item = document.createElement("div");
+        item.className = "app-detail-meta-item";
+        const lSpan = document.createElement("span");
+        lSpan.className = "app-detail-meta-label";
+        lSpan.textContent = lbl;
+        const vSpan = document.createElement("span");
+        vSpan.className = "app-detail-meta-val mono";
+        vSpan.textContent = val;
+        item.append(lSpan, vSpan);
+        metaEl.appendChild(item);
+      }
+
+      tbody.replaceChildren();
+      const conns = detail.connections || [];
+      if (conns.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 8;
+        td.className = "empty-cell";
+        td.textContent = t("apps_sockets_empty");
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      } else {
+        for (const s of conns) {
+          const tr = document.createElement("tr");
+
+          const tdP = document.createElement("td");
+          tdP.appendChild(buildProtoPill(s.protocol));
+
+          const tdSt = document.createElement("td");
+          tdSt.className = "mono";
+          tdSt.textContent = s.status || "—";
+
+          const tdLoc = document.createElement("td");
+          tdLoc.className = "mono";
+          tdLoc.textContent = formatEndpoint(s.local_ip, s.local_port);
+
+          const tdRem = document.createElement("td");
+          tdRem.className = "mono";
+          tdRem.textContent = formatEndpoint(s.remote_ip, s.remote_port);
+          if (s.remote_hostname) {
+            const hSpan = document.createElement("span");
+            hSpan.className = "apps-ep-host";
+            hSpan.textContent = s.remote_hostname;
+            tdRem.appendChild(hSpan);
+          }
+
+          const tdSvc = document.createElement("td");
+          tdSvc.className = "mono";
+          tdSvc.textContent = s.service || "—";
+
+          const tdZn = document.createElement("td");
+          const zn = document.createElement("span");
+          zn.className = `zone-pill zone-${String(s.zone || "wan").toLowerCase()}`;
+          zn.textContent = s.zone || "—";
+          tdZn.appendChild(zn);
+
+          const tdRk = document.createElement("td");
+          tdRk.appendChild(buildRiskBadge(s.risk_level, s.risk_reasons));
+
+          const tdAct = document.createElement("td");
+          tdAct.appendChild(buildSocketActionsCell(s, { closeModal: true, includePing: true }));
+
+          tr.append(tdP, tdSt, tdLoc, tdRem, tdSvc, tdZn, tdRk, tdAct);
+          tbody.appendChild(tr);
+        }
+      }
+    } catch (err) {
+      tbody.replaceChildren();
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 6;
+      td.colSpan = 8;
       td.className = "empty-cell";
-      td.textContent = state.lang === "tr" ? "Eşleşen aktif ağ bağlantısı yok." : "No matching active network connections.";
+      td.textContent = `${t("apps_detail_not_found")} (${err.message})`;
       tr.appendChild(td);
-      tbody.appendChild(tr);
-      return;
-    }
-
-    for (const a of rows) {
-      const tr = document.createElement("tr");
-
-      const th = document.createElement("th");
-      th.scope = "row";
-      th.textContent = a.name;
-
-      const tdPid = document.createElement("td");
-      tdPid.className = "num";
-      tdPid.textContent = a.pid !== null && a.pid !== undefined ? String(a.pid) : "—";
-
-      const tdProto = document.createElement("td");
-      tdProto.className = "mono";
-      tdProto.textContent = (a.protocols || []).join("/") || "—";
-
-      const tdEst = document.createElement("td");
-      tdEst.className = "num";
-      tdEst.textContent = String(a.established_count);
-
-      const tdTot = document.createElement("td");
-      tdTot.className = "num";
-      tdTot.textContent = String(a.total_connections);
-
-      const tdEp = document.createElement("td");
-      tdEp.className = "mono";
-      tdEp.textContent = (a.remote_endpoints || []).join(", ") || "—";
-
-      tr.append(th, tdPid, tdProto, tdEst, tdTot, tdEp);
       tbody.appendChild(tr);
     }
   }
@@ -3166,8 +3927,20 @@
   }
 
   async function refreshApps() {
-    const includeLocal = $("apps-include-local").checked;
-    const snap = await apiJson(`/api/apps?include_local=${includeLocal ? "true" : "false"}&top=40`);
+    const includeLocal = Boolean($("apps-include-local")?.checked);
+    const proto = state.appsProto || "ALL";
+    const sockState = $("apps-state-filter")?.value || "ALL";
+    const risk = $("apps-flagged-only")?.checked ? "FLAGGED" : "ALL";
+    const rdns = $("apps-rdns") ? Boolean($("apps-rdns").checked) : true;
+    const params = new URLSearchParams({
+      include_local: includeLocal ? "true" : "false",
+      protocol: proto,
+      state: sockState,
+      risk,
+      resolve_dns: rdns ? "true" : "false",
+      top: "100",
+    });
+    const snap = await apiJson(`/api/apps?${params.toString()}`);
     if (snap.throughput_history) state.throughputHistory = snap.throughput_history;
     renderApps(snap);
     drawBandwidthChart("bandwidth-chart", null);
@@ -5016,7 +5789,40 @@
     // Apps controls
     $("apps-search").addEventListener("input", () => renderApps(state.appsSnapshot));
     $("apps-include-local").addEventListener("change", refreshApps);
+    $("apps-state-filter")?.addEventListener("change", refreshApps);
+    $("apps-flagged-only")?.addEventListener("change", refreshApps);
+    $("apps-rdns")?.addEventListener("change", refreshApps);
     $("btn-refresh-apps").addEventListener("click", refreshApps);
+    $("apps-flagged-card")?.addEventListener("click", () => {
+      const cb = $("apps-flagged-only");
+      if (cb) {
+        cb.checked = !cb.checked;
+        refreshApps();
+      }
+    });
+    $("btn-apps-export-csv")?.addEventListener("click", () => {
+      const includeLocal = Boolean($("apps-include-local")?.checked);
+      const proto = state.appsProto || "ALL";
+      const url = `/api/apps/export?format=csv&include_local=${includeLocal ? "true" : "false"}&protocol=${encodeURIComponent(proto)}`;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+    for (const btn of document.querySelectorAll("[data-apps-tab]")) {
+      btn.addEventListener("click", () => switchAppsTab(btn.dataset.appsTab));
+    }
+    for (const btn of document.querySelectorAll("#apps-proto-group [data-proto]")) {
+      btn.addEventListener("click", () => {
+        state.appsProto = btn.dataset.proto || "ALL";
+        for (const b of document.querySelectorAll("#apps-proto-group [data-proto]")) {
+          b.classList.toggle("is-active", b === btn);
+        }
+        refreshApps();
+      });
+    }
 
     // Incidents controls
     $("incidents-window").addEventListener("change", refreshIncidents);

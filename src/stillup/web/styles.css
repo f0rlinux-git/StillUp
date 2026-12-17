@@ -640,6 +640,29 @@ input[type="checkbox"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.kpi-grid-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.kpi-card-btn {
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.kpi-card-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+
+.kpi-card-btn.is-active {
+  border-color: var(--status-warn);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.accent-warn { color: var(--status-warn); }
+.accent-error { color: var(--status-error); }
+
 .kpi-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -1817,6 +1840,7 @@ dialog::backdrop {
     display: none;
   }
   .kpi-grid,
+  .kpi-grid-5,
   .kpi-grid-3,
   .reports-actions-grid,
   .settings-grid {
@@ -2534,4 +2558,372 @@ dialog::backdrop {
   .st-lists-grid {
     grid-template-columns: 1fr;
   }
+  .kpi-grid-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .app-detail-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Active Apps & Security Inspector ---------- */
+.apps-subtabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.apps-subtabs .seg-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.apps-toolbar {
+  margin-bottom: var(--space-3);
+}
+
+.apps-app-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.apps-expand-btn {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  margin-top: 1px;
+}
+
+.apps-expand-btn:hover {
+  border-color: var(--accent-info);
+  color: var(--text-primary);
+}
+
+.apps-app-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.apps-app-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.apps-app-name-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.apps-app-name-btn:hover {
+  color: var(--accent-info);
+  text-decoration: underline;
+}
+
+.apps-exe-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apps-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.proto-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.proto-pill.is-tcp {
+  background: rgba(56, 189, 248, 0.16);
+  color: #38BDF8;
+}
+
+.proto-pill.is-udp {
+  background: rgba(168, 85, 247, 0.18);
+  color: #C084FC;
+}
+
+.proto-pill.is-listen {
+  background: rgba(245, 158, 11, 0.16);
+  color: #FBBF24;
+}
+
+.proto-pill.is-other {
+  background: rgba(148, 163, 184, 0.16);
+  color: #94A3B8;
+}
+
+.service-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.zone-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.zone-pill.zone-wan {
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #38BDF8;
+}
+
+.zone-pill.zone-lan {
+  border-color: rgba(34, 197, 94, 0.35);
+  color: #4ADE80;
+}
+
+.zone-pill.zone-listening {
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #FBBF24;
+}
+
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.risk-badge.risk-normal {
+  background: rgba(34, 197, 94, 0.12);
+  color: #4ADE80;
+}
+
+.risk-badge.risk-info {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38BDF8;
+}
+
+.risk-badge.risk-warn {
+  background: rgba(245, 158, 11, 0.18);
+  color: #FBBF24;
+}
+
+.risk-badge.risk-high {
+  background: rgba(239, 68, 68, 0.2);
+  color: #F87171;
+}
+
+.apps-expand-row td {
+  background: var(--bg-canvas);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.apps-nested-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.apps-nested-table th,
+.apps-nested-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.apps-nested-table th {
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: 11px;
+}
+
+.apps-ep-host {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: block;
+}
+
+.apps-actions-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.apps-act-btn {
+  padding: 2px 6px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.apps-act-btn:hover {
+  border-color: var(--accent-info);
+  color: var(--text-primary);
+}
+
+.asn-inline-tag {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #38BDF8;
+}
+
+/* Activity Feed */
+.apps-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.apps-feed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  flex-wrap: wrap;
+}
+
+.apps-feed-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.apps-feed-time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Process Forensic Inspector Modal */
+.app-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.app-risk-banner {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-risk-banner.risk-normal {
+  background: rgba(34, 197, 94, 0.08);
+  border-color: rgba(34, 197, 94, 0.3);
+  color: #4ADE80;
+}
+
+.app-risk-banner.risk-warn {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #FBBF24;
+}
+
+.app-risk-banner.risk-high {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #F87171;
+}
+
+.app-detail-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.app-detail-meta-item {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-detail-meta-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.app-detail-meta-val {
+  font-size: 12px;
+  color: var(--text-primary);
+  word-break: break-all;
 }

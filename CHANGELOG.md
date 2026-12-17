@@ -4,6 +4,26 @@ All notable changes to **StillUp** are documented in this file.
 
 ---
 
+## [v0.3.0] - 2026-12-17
+
+### English
+- **Active Apps & Security Inspector (`stillup apps` & Web UI):**
+  - Separated TCP and UDP socket counts (`tcp_total`, `udp_total`, `listening_total`), added per-socket local/remote IP:Port pairs, reverse DNS hostnames, service identification (HTTPS, DNS, SSH, RDP, DoT, SMB, etc.), and connection zone classification (`loopback`, `lan`, `public`).
+  - Added security heuristics flagging execution from temporary/download directories (`temp_exec`), suspicious or cleartext ports (`suspicious_port`, `cleartext_port`), exposed `0.0.0.0`/`::` listeners (`exposed_listen`), high remote IP fanout (`high_fanout`), and unknown processes (`unknown_process`).
+  - Added thread-safe `BandwidthSampler` tracking per-process I/O rates (`read_bytes_per_sec`, `write_bytes_per_sec`) and a live `recent_events` stream for newly detected outbound connections.
+  - Upgraded `#view-apps` with a 5-card KPI grid, three sub-tabs (`By App` with expandable inline socket rows, `All Sockets (TCP / UDP)`, and `New Activity Feed`), filter toolbar, 1-click `ASN?`/`Route`/`Ping`/`Save IP` actions, and a Process Forensic Inspector modal (`GET /api/apps/process/<pid>`).
+  - Added `GET /api/apps/export?format=csv|json` for downloading connection snapshots and extended `stillup apps` CLI with `--proto`, `--flagged`, and `--sockets`.
+
+### Türkçe
+- **Aktif Uygulamalar ve Güvenlik Denetçisi (`stillup apps` ve Web Arayüzü):**
+  - TCP ve UDP soket sayıları (`tcp_total`, `udp_total`, `listening_total`) ayrıştırıldı; soket bazlı yerel/uzak IP:Port çiftleri, ters DNS alan adları, servis tespiti (HTTPS, DNS, SSH, RDP, DoT, SMB vb.) ve ağ bölgesi sınıflandırması (`loopback`, `lan`, `public`) eklendi.
+  - Geçici/indirilen klasörlerden çalıştırma (`temp_exec`), şüpheli veya şifresiz portlar (`suspicious_port`, `cleartext_port`), dışa açık `0.0.0.0`/`::` dinleyiciler (`exposed_listen`), yüksek uzak IP dağılımı (`high_fanout`) ve bilinmeyen süreçler (`unknown_process`) için güvenlik sezgisel kuralları eklendi.
+  - Süreç bazlı G/Ç hızlarını (`read_bytes_per_sec`, `write_bytes_per_sec`) ve yeni tespit edilen giden bağlantılar için canlı `recent_events` akışını izleyen iş parçacığı güvenli `BandwidthSampler` eklendi.
+  - `#view-apps` görünümü 5 kartlı KPI ızgarası, üç alt sekme (satır içi açılır soketli `Uygulamaya Göre`, `Tüm Soketler (TCP / UDP)` ve `Yeni Aktivite Akışı`), filtre çubuğu, tek tıkla `ASN?`/`Rota`/`Ping`/`IP Kaydet` eylemleri ve Süreç Adli İnceleme penceresi (`GET /api/apps/process/<pid>`) ile yenilendi.
+  - Bağlantı anlık görüntülerini indirmek için `GET /api/apps/export?format=csv|json` uç noktası eklendi ve `stillup apps` CLI komutu `--proto`, `--flagged` ve `--sockets` bayraklarıyla genişletildi.
+
+---
+
 ## [v0.2.1] - 2026-12-17
 
 ### English
@@ -27,6 +47,26 @@ All notable changes to **StillUp** are documented in this file.
 - **Arayüz ve Sürüm Hattı Düzeltmeleri:**
   - `styles.css` içine `[hidden] { display: none !important; }` kuralı eklenerek pasif Durdur düğmelerinin Başlat düğmelerinin yanında görünmesi engellendi.
   - GitHub sürüm adımları `shell: pwsh` olarak güncellendi, gereksiz manuel SHA-256 bloğu kaldırıldı ve `.github/release_notes_<tag>.md` dosyalarının UTF-8 kodlamasıyla bozulmadan yayınlanması sağlandı.
+
+---
+
+## [v0.3.0] - 2026-12-17
+
+### English
+- **Active Apps & Security Inspector (`stillup apps` & Web UI):**
+  - Separated TCP and UDP socket counts (`tcp_total`, `udp_total`, `listening_total`), added per-socket local/remote IP:Port pairs, reverse DNS hostnames, service identification (HTTPS, DNS, SSH, RDP, DoT, SMB, etc.), and connection zone classification (`loopback`, `lan`, `public`).
+  - Added security heuristics flagging execution from temporary/download directories (`temp_exec`), suspicious or cleartext ports (`suspicious_port`, `cleartext_port`), exposed `0.0.0.0`/`::` listeners (`exposed_listen`), high remote IP fanout (`high_fanout`), and unknown processes (`unknown_process`).
+  - Added thread-safe `BandwidthSampler` tracking per-process I/O rates (`read_bytes_per_sec`, `write_bytes_per_sec`) and a live `recent_events` stream for newly detected outbound connections.
+  - Upgraded `#view-apps` with a 5-card KPI grid, three sub-tabs (`By App` with expandable inline socket rows, `All Sockets (TCP / UDP)`, and `New Activity Feed`), filter toolbar, 1-click `ASN?`/`Route`/`Ping`/`Save IP` actions, and a Process Forensic Inspector modal (`GET /api/apps/process/<pid>`).
+  - Added `GET /api/apps/export?format=csv|json` for downloading connection snapshots and extended `stillup apps` CLI with `--proto`, `--flagged`, and `--sockets`.
+
+### Türkçe
+- **Aktif Uygulamalar ve Güvenlik Denetçisi (`stillup apps` ve Web Arayüzü):**
+  - TCP ve UDP soket sayıları (`tcp_total`, `udp_total`, `listening_total`) ayrıştırıldı; soket bazlı yerel/uzak IP:Port çiftleri, ters DNS alan adları, servis tespiti (HTTPS, DNS, SSH, RDP, DoT, SMB vb.) ve ağ bölgesi sınıflandırması (`loopback`, `lan`, `public`) eklendi.
+  - Geçici/indirilen klasörlerden çalıştırma (`temp_exec`), şüpheli veya şifresiz portlar (`suspicious_port`, `cleartext_port`), dışa açık `0.0.0.0`/`::` dinleyiciler (`exposed_listen`), yüksek uzak IP dağılımı (`high_fanout`) ve bilinmeyen süreçler (`unknown_process`) için güvenlik sezgisel kuralları eklendi.
+  - Süreç bazlı G/Ç hızlarını (`read_bytes_per_sec`, `write_bytes_per_sec`) ve yeni tespit edilen giden bağlantılar için canlı `recent_events` akışını izleyen iş parçacığı güvenli `BandwidthSampler` eklendi.
+  - `#view-apps` görünümü 5 kartlı KPI ızgarası, üç alt sekme (satır içi açılır soketli `Uygulamaya Göre`, `Tüm Soketler (TCP / UDP)` ve `Yeni Aktivite Akışı`), filtre çubuğu, tek tıkla `ASN?`/`Rota`/`Ping`/`IP Kaydet` eylemleri ve Süreç Adli İnceleme penceresi (`GET /api/apps/process/<pid>`) ile yenilendi.
+  - Bağlantı anlık görüntülerini indirmek için `GET /api/apps/export?format=csv|json` uç noktası eklendi ve `stillup apps` CLI komutu `--proto`, `--flagged` ve `--sockets` bayraklarıyla genişletildi.
 
 ---
 
@@ -59,6 +99,26 @@ All notable changes to **StillUp** are documented in this file.
   - RDAP ASN/kurum sorgusu, hop bazlı kullanıcı notları ve PNG/CSV dışa aktarımı eklendi.
 - **Sürüm Otomasyonu:**
   - Etiketli sürümlerde testleri çalıştıran, Windows `.exe` paketlerini (`.zip` ve `.rar`) derleyen, SHA-256 özetlerini hesaplayan ve GitHub Release yayınlayan `.github/workflows/release.yml` iş akışı eklendi.
+
+---
+
+## [v0.3.0] - 2026-12-17
+
+### English
+- **Active Apps & Security Inspector (`stillup apps` & Web UI):**
+  - Separated TCP and UDP socket counts (`tcp_total`, `udp_total`, `listening_total`), added per-socket local/remote IP:Port pairs, reverse DNS hostnames, service identification (HTTPS, DNS, SSH, RDP, DoT, SMB, etc.), and connection zone classification (`loopback`, `lan`, `public`).
+  - Added security heuristics flagging execution from temporary/download directories (`temp_exec`), suspicious or cleartext ports (`suspicious_port`, `cleartext_port`), exposed `0.0.0.0`/`::` listeners (`exposed_listen`), high remote IP fanout (`high_fanout`), and unknown processes (`unknown_process`).
+  - Added thread-safe `BandwidthSampler` tracking per-process I/O rates (`read_bytes_per_sec`, `write_bytes_per_sec`) and a live `recent_events` stream for newly detected outbound connections.
+  - Upgraded `#view-apps` with a 5-card KPI grid, three sub-tabs (`By App` with expandable inline socket rows, `All Sockets (TCP / UDP)`, and `New Activity Feed`), filter toolbar, 1-click `ASN?`/`Route`/`Ping`/`Save IP` actions, and a Process Forensic Inspector modal (`GET /api/apps/process/<pid>`).
+  - Added `GET /api/apps/export?format=csv|json` for downloading connection snapshots and extended `stillup apps` CLI with `--proto`, `--flagged`, and `--sockets`.
+
+### Türkçe
+- **Aktif Uygulamalar ve Güvenlik Denetçisi (`stillup apps` ve Web Arayüzü):**
+  - TCP ve UDP soket sayıları (`tcp_total`, `udp_total`, `listening_total`) ayrıştırıldı; soket bazlı yerel/uzak IP:Port çiftleri, ters DNS alan adları, servis tespiti (HTTPS, DNS, SSH, RDP, DoT, SMB vb.) ve ağ bölgesi sınıflandırması (`loopback`, `lan`, `public`) eklendi.
+  - Geçici/indirilen klasörlerden çalıştırma (`temp_exec`), şüpheli veya şifresiz portlar (`suspicious_port`, `cleartext_port`), dışa açık `0.0.0.0`/`::` dinleyiciler (`exposed_listen`), yüksek uzak IP dağılımı (`high_fanout`) ve bilinmeyen süreçler (`unknown_process`) için güvenlik sezgisel kuralları eklendi.
+  - Süreç bazlı G/Ç hızlarını (`read_bytes_per_sec`, `write_bytes_per_sec`) ve yeni tespit edilen giden bağlantılar için canlı `recent_events` akışını izleyen iş parçacığı güvenli `BandwidthSampler` eklendi.
+  - `#view-apps` görünümü 5 kartlı KPI ızgarası, üç alt sekme (satır içi açılır soketli `Uygulamaya Göre`, `Tüm Soketler (TCP / UDP)` ve `Yeni Aktivite Akışı`), filtre çubuğu, tek tıkla `ASN?`/`Rota`/`Ping`/`IP Kaydet` eylemleri ve Süreç Adli İnceleme penceresi (`GET /api/apps/process/<pid>`) ile yenilendi.
+  - Bağlantı anlık görüntülerini indirmek için `GET /api/apps/export?format=csv|json` uç noktası eklendi ve `stillup apps` CLI komutu `--proto`, `--flagged` ve `--sockets` bayraklarıyla genişletildi.
 
 ---
 

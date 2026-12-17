@@ -867,9 +867,9 @@
           </article>
         </section>
 
-        <!-- VIEW 4: ACTIVE APPS -->
+        <!-- VIEW 4: ACTIVE APPS & SECURITY INSPECTOR -->
         <section class="view-panel" id="view-apps" hidden>
-          <div class="kpi-grid kpi-grid-3">
+          <div class="kpi-grid kpi-grid-5">
             <article class="kpi-card">
               <div class="kpi-label" data-i18n="apps_dl">System Download</div>
               <div class="kpi-value mono accent-info" id="apps-dl-rate">—</div>
@@ -881,10 +881,20 @@
               <div class="kpi-sub" data-i18n="apps_ul_sub">Live NIC transmit throughput</div>
             </article>
             <article class="kpi-card">
-              <div class="kpi-label" data-i18n="apps_sockets">Active Sockets</div>
+              <div class="kpi-label" data-i18n="apps_sockets">TCP / UDP Sockets</div>
               <div class="kpi-value mono" id="apps-total-sockets">0</div>
+              <div class="kpi-sub mono" id="apps-proto-sub">TCP 0 • UDP 0 • LISTEN 0</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label" data-i18n="apps_unique_ips">Unique Remote IPs</div>
+              <div class="kpi-value mono" id="apps-unique-ips">0</div>
               <div class="kpi-sub" id="apps-updated-sub">Updated: —</div>
             </article>
+            <button type="button" class="kpi-card kpi-card-btn" id="apps-flagged-card" aria-pressed="false">
+              <div class="kpi-label" data-i18n="apps_flagged_label">Security / Flagged</div>
+              <div class="kpi-value mono accent-ok" id="apps-flagged-count">0</div>
+              <div class="kpi-sub" id="apps-flagged-sub" data-i18n="apps_flagged_clear">No flagged sockets</div>
+            </button>
           </div>
 
           <article class="card">
@@ -900,15 +910,43 @@
           </article>
 
           <article class="card">
-            <div class="toolbar">
+            <div class="apps-subtabs-bar">
+              <div class="segmented apps-subtabs" role="tablist" aria-label="Active apps view mode">
+                <button type="button" role="tab" class="seg-btn is-active" id="apps-tab-grouped" data-apps-tab="grouped" aria-selected="true" data-i18n="apps_tab_grouped">By App</button>
+                <button type="button" role="tab" class="seg-btn" id="apps-tab-sockets" data-apps-tab="sockets" aria-selected="false" data-i18n="apps_tab_sockets">All Sockets (TCP / UDP)</button>
+                <button type="button" role="tab" class="seg-btn" id="apps-tab-feed" data-apps-tab="feed" aria-selected="false" data-i18n="apps_tab_feed">New Activity Feed</button>
+              </div>
+            </div>
+
+            <div class="toolbar apps-toolbar">
               <div class="toolbar-group">
-                <input type="search" class="input-text" id="apps-search" placeholder="Filter app, PID, or endpoint..." data-i18n-placeholder="ph_filter_apps" aria-label="Filter active applications">
+                <input type="search" class="input-text" id="apps-search" placeholder="Filter app, PID, IP, port, or service..." data-i18n-placeholder="ph_filter_apps" aria-label="Filter active applications">
+                <div class="segmented" id="apps-proto-group" role="group" aria-label="Protocol filter">
+                  <button type="button" class="seg-btn is-active" data-proto="ALL" data-i18n="filter_all">All</button>
+                  <button type="button" class="seg-btn" data-proto="TCP">TCP</button>
+                  <button type="button" class="seg-btn" data-proto="UDP">UDP</button>
+                </div>
+                <select class="input-select" id="apps-state-filter" aria-label="Socket state filter">
+                  <option value="ALL" data-i18n="apps_state_all">All States</option>
+                  <option value="ESTABLISHED">ESTABLISHED</option>
+                  <option value="LISTEN">LISTEN</option>
+                  <option value="OTHER" data-i18n="apps_state_other">OTHER</option>
+                </select>
+                <label class="toggle-check">
+                  <input type="checkbox" id="apps-flagged-only">
+                  <span data-i18n="apps_flagged_only">Flagged only</span>
+                </label>
                 <label class="toggle-check">
                   <input type="checkbox" id="apps-include-local">
-                  <span data-i18n="apps_include_local">Include local / listening sockets</span>
+                  <span data-i18n="apps_include_local">Include local / listening</span>
+                </label>
+                <label class="toggle-check">
+                  <input type="checkbox" id="apps-rdns" checked>
+                  <span data-i18n="apps_rdns">rDNS</span>
                 </label>
               </div>
               <div class="toolbar-group">
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-apps-export-csv" data-i18n="apps_export_csv">CSV</button>
                 <button type="button" class="btn btn-sm btn-secondary" id="btn-refresh-apps" data-i18n="btn_refresh_now">Refresh Now</button>
               </div>
             </div>
@@ -917,23 +955,57 @@
               <span id="apps-access-text"></span>
             </div>
 
-            <div tabindex="0" role="region" aria-labelledby="apps-table-title" class="table-wrapper">
-              <table class="data-table apps-table">
-                <caption id="apps-table-title" class="sr-only">Active applications and network connections</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" data-i18n="col_app">Application / Service</th>
-                    <th scope="col" class="num">PID</th>
-                    <th scope="col" data-i18n="col_proto">Proto</th>
-                    <th scope="col" class="num" data-i18n="col_established">Established</th>
-                    <th scope="col" class="num" data-i18n="col_total">Total</th>
-                    <th scope="col" data-i18n="col_endpoints">Remote Endpoints</th>
-                  </tr>
-                </thead>
-                <tbody id="apps-table-body">
-                  <tr><td colspan="6" class="empty-cell" data-i18n="apps_loading">Loading active network applications...</td></tr>
-                </tbody>
-              </table>
+            <!-- Panel 1: By App (Grouped + Expandable) -->
+            <div id="apps-panel-grouped" role="tabpanel" aria-labelledby="apps-tab-grouped">
+              <div tabindex="0" role="region" aria-labelledby="apps-table-title" class="table-wrapper">
+                <table class="data-table apps-table">
+                  <caption id="apps-table-title" class="sr-only">Active applications and network connections</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="col_app_path">Application / Path</th>
+                      <th scope="col" class="num">PID</th>
+                      <th scope="col" data-i18n="col_tcp_udp">TCP / UDP</th>
+                      <th scope="col" data-i18n="col_services">Services / Ports</th>
+                      <th scope="col" data-i18n="col_remote_ips">Remote IPs</th>
+                      <th scope="col" data-i18n="col_io">Activity (I/O)</th>
+                      <th scope="col" data-i18n="col_inspect">Inspect</th>
+                    </tr>
+                  </thead>
+                  <tbody id="apps-table-body">
+                    <tr><td colspan="7" class="empty-cell" data-i18n="apps_loading">Loading active network applications...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Panel 2: All Sockets (Flat TCPView) -->
+            <div id="apps-panel-sockets" role="tabpanel" aria-labelledby="apps-tab-sockets" hidden>
+              <div tabindex="0" role="region" aria-labelledby="apps-sockets-title" class="table-wrapper">
+                <table class="data-table apps-sockets-table">
+                  <caption id="apps-sockets-title" class="sr-only">All active TCP and UDP sockets</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" data-i18n="col_app_pid">App / PID</th>
+                      <th scope="col" data-i18n="col_proto">Proto</th>
+                      <th scope="col" data-i18n="col_state">State</th>
+                      <th scope="col" data-i18n="col_local_ep">Local IP:Port</th>
+                      <th scope="col" data-i18n="col_remote_ep">Remote IP:Port &amp; Hostname</th>
+                      <th scope="col" data-i18n="col_service">Service</th>
+                      <th scope="col" data-i18n="col_zone">Zone</th>
+                      <th scope="col" data-i18n="col_risk">Risk</th>
+                      <th scope="col" data-i18n="col_actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="apps-sockets-body">
+                    <tr><td colspan="9" class="empty-cell" data-i18n="apps_loading">Loading active network applications...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Panel 3: New Activity Feed (GlassWire-style) -->
+            <div id="apps-panel-feed" role="tabpanel" aria-labelledby="apps-tab-feed" hidden>
+              <div class="apps-feed-list" id="apps-feed-list"></div>
             </div>
           </article>
         </section>
@@ -1259,7 +1331,7 @@
       <!-- Bottom Author Signature Footer -->
       <footer class="app-footer">
         <div class="footer-left mono">
-          <span id="footer-version">StillUp v0.2.1</span>
+          <span id="footer-version">StillUp v0.3.0</span>
           <span aria-hidden="true">•</span>
           <span>MIT License</span>
         </div>
@@ -1427,6 +1499,40 @@
       <input type="search" class="input-text mono cmd-input" id="cmd-palette-input" placeholder="Type a command..." data-i18n-placeholder="ph_cmd_palette" autocomplete="off">
     </div>
     <div class="cmd-list" id="cmd-palette-list" role="listbox"></div>
+  </dialog>
+
+  <!-- Native Modal Dialog: Process Forensic Inspector -->
+  <dialog id="app-detail-dialog" closedby="any" aria-labelledby="app-detail-title" class="modal-dialog modal-wide">
+    <div class="modal-header">
+      <h1 class="modal-title" id="app-detail-title" data-i18n="app_detail_title">Process Forensic Inspector</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-sm btn-secondary" autofocus data-i18n="btn_close">Close</button>
+      </form>
+    </div>
+    <div class="modal-body app-detail-body">
+      <div id="app-detail-risk-banner" class="app-risk-banner" hidden></div>
+      <div id="app-detail-meta" class="app-detail-meta-grid"></div>
+      <div class="app-detail-sockets-section">
+        <h2 class="section-title" data-i18n="app_detail_sockets_title">Active TCP / UDP Sockets</h2>
+        <div class="table-wrapper">
+          <table class="data-table apps-sockets-table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="col_proto">Proto</th>
+                <th scope="col" data-i18n="col_state">State</th>
+                <th scope="col" data-i18n="col_local_ep">Local IP:Port</th>
+                <th scope="col" data-i18n="col_remote_ep">Remote IP:Port &amp; Hostname</th>
+                <th scope="col" data-i18n="col_service">Service</th>
+                <th scope="col" data-i18n="col_zone">Zone</th>
+                <th scope="col" data-i18n="col_risk">Risk</th>
+                <th scope="col" data-i18n="col_actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="app-detail-sockets-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </dialog>
 
   <!-- Persistent Toast Notification Region & Screen Reader Announcer -->

@@ -538,43 +538,115 @@ def export(
     console.print(f"[bold green]Exported {count} {kind} rows[/] -> {out_path}")
 
 
-def _build_apps_renderable(snapshot: NetworkActivitySnapshot) -> Panel:
-    """Build a Rich Panel listing active per-process network connections and throughput."""
+def _risk_badge(risk_level: str) -> str:
+    if risk_level == "high":
+        return "[bold red]HIGH[/]"
+    if risk_level == "warn":
+        return "[bold yellow]WARN[/]"
+    if risk_level == "info":
+        return "[cyan]INFO[/]"
+    return "[dim]OK[/]"
+
+
+def _build_apps_renderable(
+    snapshot: NetworkActivitySnapshot,
+    proto: str = "all",
+    flagged: bool = False,
+    sockets: bool = False,
+) -> Panel:
+    """Build a Rich Panel listing active per-process network connections or flat sockets."""
     from rich.console import Group
     from rich.text import Text
+
+    proto_norm = proto.strip().upper()
 
     header = Text()
     header.append("Download: ", style="dim")
     header.append(format_rate(snapshot.download_bps), style="bold cyan")
     header.append("   Upload: ", style="dim")
     header.append(format_rate(snapshot.upload_bps), style="bold green")
-    header.append("   Active Sockets: ", style="dim")
+    header.append("   Sockets: ", style="dim")
     header.append(str(snapshot.total_active_connections), style="bold white")
+    header.append(f" (TCP {snapshot.tcp_total} / UDP {snapshot.udp_total} / Listen {snapshot.listening_total})", style="dim")
+    if snapshot.flagged_apps_count > 0:
+        header.append(f"   Flagged: {snapshot.flagged_apps_count}", style="bold yellow")
 
-    table = Table(expand=True, show_header=True, header_style="bold cyan")
-    table.add_column("Application / Service", min_width=20)
-    table.add_column("PID", justify="right", width=7, style="dim")
-    table.add_column("Proto", justify="center", width=9)
-    table.add_column("Established", justify="right", width=11)
-    table.add_column("Total", justify="right", width=7)
-    table.add_column("Remote Endpoints (Sample)")
+    if sockets:
+        table = Table(expand=True, show_header=True, header_style="bold cyan")
+        table.add_column("Process", min_width=16)
+        table.add_column("PID", justify="right", width=7, style="dim")
+        table.add_column("Proto", justify="center", width=6)
+        table.add_column("Status", width=12)
+        table.add_column("Local", min_width=15)
+        table.add_column("Remote", min_width=18)
+        table.add_column("Service", width=9)
+        table.add_column("Zone", width=9)
+        table.add_column("Risk", justify="center", width=6)
 
-    if snapshot.apps:
-        for app_row in snapshot.apps:
-            pid_str = str(app_row.pid) if app_row.pid is not None else "—"
-            proto_str = "/".join(app_row.protocols) if app_row.protocols else "—"
-            ep_str = ", ".join(app_row.remote_endpoints) if app_row.remote_endpoints else "—"
-            est_style = "bold green" if app_row.established_count > 0 else "dim"
-            table.add_row(
-                app_row.name,
-                pid_str,
-                proto_str,
-                f"[{est_style}]{app_row.established_count}[/]",
-                str(app_row.total_connections),
-                ep_str,
-            )
+        filtered_conns = [
+            c
+            for c in snapshot.connections
+            if (proto_norm == "ALL" or c.protocol == proto_norm)
+            and (not flagged or c.risk_level in ("warn", "high"))
+        ]
+        if filtered_conns:
+            for c in filtered_conns:
+                pid_str = str(c.pid) if c.pid is not None else "—"
+                local_str = f"{c.local_ip or '*'}:{c.local_port}" if c.local_port else (c.local_ip or "—")
+                if c.remote_ip:
+                    host_or_ip = c.remote_hostname or c.remote_ip
+                    remote_str = f"{host_or_ip}:{c.remote_port}" if c.remote_port else host_or_ip
+                else:
+                    remote_str = "—"
+                table.add_row(
+                    c.process_name,
+                    pid_str,
+                    c.protocol,
+                    c.status,
+                    local_str,
+                    remote_str,
+                    c.service or "—",
+                    c.zone,
+                    _risk_badge(c.risk_level),
+                )
+        else:
+            table.add_row("[dim]No matching sockets detected[/]", "—", "—", "—", "—", "—", "—", "—", "—")
     else:
-        table.add_row("[dim]No active remote connections detected[/]", "—", "—", "0", "0", "—")
+        table = Table(expand=True, show_header=True, header_style="bold cyan")
+        table.add_column("Application / Service", min_width=20)
+        table.add_column("PID", justify="right", width=7, style="dim")
+        table.add_column("Proto", justify="center", width=9)
+        table.add_column("Established", justify="right", width=11)
+        table.add_column("Total", justify="right", width=7)
+        table.add_column("Risk", justify="center", width=6)
+        table.add_column("Services", width=14)
+        table.add_column("Remote Endpoints (Sample)")
+
+        filtered_apps = [
+            a
+            for a in snapshot.apps
+            if (proto_norm == "ALL" or proto_norm in a.protocols)
+            and (not flagged or a.risk_level in ("warn", "high"))
+        ]
+        if filtered_apps:
+            for app_row in filtered_apps:
+                pid_str = str(app_row.pid) if app_row.pid is not None else "—"
+                proto_str = "/".join(app_row.protocols) if app_row.protocols else "—"
+                ep_str = ", ".join(app_row.remote_endpoints) if app_row.remote_endpoints else "—"
+                svc_str = ", ".join(app_row.services[:3]) if app_row.services else "—"
+                est_style = "bold green" if app_row.established_count > 0 else "dim"
+                table.add_row(
+                    app_row.name,
+                    pid_str,
+                    proto_str,
+                    f"[{est_style}]{app_row.established_count}[/]",
+                    str(app_row.total_connections),
+                    _risk_badge(app_row.risk_level),
+                    svc_str,
+                    ep_str,
+                )
+        else:
+            table.add_row("[dim]No matching active connections detected[/]", "—", "—", "0", "0", "—", "—", "—")
 
     items: list[object] = [header, table]
     if snapshot.access_denied_count > 0:
@@ -600,24 +672,36 @@ def apps(
     show_all: bool = typer.Option(
         False, "--all", help="Include loopback and listening sockets without remote endpoints."
     ),
+    proto: str = typer.Option("all", "--proto", help="Filter by protocol: all, tcp, or udp."),
+    flagged: bool = typer.Option(False, "--flagged", help="Show only flagged/suspicious apps or sockets."),
+    sockets: bool = typer.Option(False, "--sockets", help="Display flat TCP/UDP socket table instead of grouped apps."),
 ) -> None:
     """Display live applications and services actively using the network."""
+    proto_norm = proto.strip().lower()
+    if proto_norm not in ("all", "tcp", "udp"):
+        raise typer.BadParameter("Invalid --proto value. Choose from: all, tcp, udp.")
+
     sampler = BandwidthSampler()
     sampler.sample_rates()
 
     if once:
         time.sleep(0.5)
         snapshot = capture_snapshot(sampler, include_local=show_all, top=top)
-        console.print(_build_apps_renderable(snapshot))
+        console.print(_build_apps_renderable(snapshot, proto=proto_norm, flagged=flagged, sockets=sockets))
         return
 
     try:
         time.sleep(0.4)
         initial = capture_snapshot(sampler, include_local=show_all, top=top)
-        with Live(_build_apps_renderable(initial), console=console, refresh_per_second=1) as live:
+        with Live(
+            _build_apps_renderable(initial, proto=proto_norm, flagged=flagged, sockets=sockets),
+            console=console,
+            refresh_per_second=1,
+        ) as live:
             while True:
                 time.sleep(max(0.5, refresh))
-                live.update(_build_apps_renderable(capture_snapshot(sampler, include_local=show_all, top=top)))
+                snap = capture_snapshot(sampler, include_local=show_all, top=top)
+                live.update(_build_apps_renderable(snap, proto=proto_norm, flagged=flagged, sockets=sockets))
     except KeyboardInterrupt:
         pass
 
