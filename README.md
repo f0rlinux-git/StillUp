@@ -23,6 +23,24 @@ When your internet drops or lags during a call, it's hard to tell whether the pr
 - **Reports, heatmap & alerts:** Export PNG, Markdown, HTML, CSV, and printable ISP reports, plus a 7x24 congestion heatmap and SLA tracking. Supports desktop notifications, quiet hours, jitter alerts, and `generic` / `discord` / `telegram` webhooks, and captures a quick traceroute + active apps snapshot when an outage starts.
 - **Local & private:** Never queries or logs your public IP, Wi-Fi SSID/BSSID, or MAC address. Uses unprivileged ICMP (`icmplib`) and falls back to TCP/443 if ICMP is blocked.
 
+### Screenshots
+
+| Active Apps & Live Throughput | Live Logs |
+| :---: | :---: |
+| ![Active Apps & Live Throughput](docs/assets/ui_active_apps.jpg) | ![Live Logs](docs/assets/ui_live_logs.png) |
+
+| Process Forensic Inspector | In-App Report Preview |
+| :---: | :---: |
+| ![Process Forensic Inspector](docs/assets/ui_process_inspector.jpg) | ![In-App Report Preview](docs/assets/ui_report_preview.jpg) |
+
+**Per-App Socket Breakdown (TCP/UDP, Zone, Risk & ASN Actions)**
+
+![Per-App Socket Breakdown](docs/assets/ui_active_apps_sockets.jpg)
+
+**Generated Reports Library**
+
+![Generated Reports Library](docs/assets/ui_reports_library.png)
+
 ### Installation
 
 #### Option 1: Windows Package (No Python Required)
@@ -168,6 +186,24 @@ MIT ([LICENSE](LICENSE))
 - **Aktif Uygulamalar ve Güvenlik Denetçisi:** Ağ kullanan tüm süreçleri ayrı TCP/UDP soket sayıları, yerel ve uzak IP:Port çiftleri, ters DNS alan adları, servis tespiti, güvenlik sezgisel uyarıları, Yeni Aktivite Akışı, Süreç Adli İnceleme penceresi, CSV/JSON dışa aktarımı ve `stillup apps` CLI filtreleri (`--proto`, `--flagged`, `--sockets`) ile inceleyin.
 - **Raporlar, ısı haritası ve uyarılar:** PNG, Markdown, HTML, CSV ve yazdırılabilir İSS raporları ile 7x24 yoğunluk ısı haritası ve SLA takibi sunar. Masaüstü bildirimi, sessiz saatler, jitter uyarısı ve `generic` / `discord` / `telegram` webhook desteği vardır; kesinti başladığında otomatik traceroute ve aktif uygulama kaydı alır.
 - **Yerel ve gizlilik odaklı:** Genel IP adresinizi, Wi-Fi SSID/BSSID veya MAC adresinizi sorgulamaz ve kaydetmez. Yönetici izni gerektirmeyen ICMP (`icmplib`) kullanır; engellendiği durumlarda otomatik olarak TCP/443'e geçer.
+
+### Ekran Görüntüleri
+
+| Aktif Uygulamalar ve Anlık Trafik | Canlı Loglar |
+| :---: | :---: |
+| ![Aktif Uygulamalar ve Anlık Trafik](docs/assets/ui_active_apps.jpg) | ![Canlı Loglar](docs/assets/ui_live_logs.png) |
+
+| Süreç Adli İnceleme Penceresi | Uygulama İçi Rapor Önizleme |
+| :---: | :---: |
+| ![Süreç Adli İnceleme Penceresi](docs/assets/ui_process_inspector.jpg) | ![Uygulama İçi Rapor Önizleme](docs/assets/ui_report_preview.jpg) |
+
+**Uygulama Bazlı Soket Detayları (TCP/UDP, Bölge, Risk ve ASN İşlemleri)**
+
+![Uygulama Bazlı Soket Detayları](docs/assets/ui_active_apps_sockets.jpg)
+
+**Oluşturulan Raporlar Kütüphanesi**
+
+![Oluşturulan Raporlar Kütüphanesi](docs/assets/ui_reports_library.png)
 
 ### Kurulum
 
